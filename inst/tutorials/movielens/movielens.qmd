@@ -1,0 +1,1290 @@
+---
+title: "MovieLens 1M Dataset"
+subtitle: "Joining a million movie ratings with users and movies, and measuring where women and men disagree."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 14
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+
+# GroupLens does not allow redistribution of MovieLens, so the tutorial ships
+# no data. Download the zip into a temporary directory and point data/ml-1m at
+# it, so our answer chunks read the same paths as the student's code. The last
+# chunk of this file removes the link and the download.
+ml_url <- "https://files.grouplens.org/datasets/movielens/ml-1m.zip"
+ml_tmp <- tempfile("movielens-")
+dir.create(ml_tmp)
+ml_zip <- file.path(ml_tmp, "ml-1m.zip")
+options(timeout = max(300, getOption("timeout")))
+ml_ok <- tryCatch(
+  download.file(ml_url, ml_zip, mode = "wb", quiet = TRUE) == 0,
+  error = function(e) FALSE,
+  warning = function(w) FALSE
+)
+if (!ml_ok || !file.exists(ml_zip)) {
+  stop("Could not download MovieLens 1M from ", ml_url,
+       ". Rendering this tutorial needs network access to GroupLens.",
+       call. = FALSE)
+}
+utils::unzip(ml_zip, exdir = ml_tmp)
+ml_made_data <- !dir.exists("data")
+ml_made_link <- !file.exists("data/ml-1m")
+dir.create("data", showWarnings = FALSE)
+if (ml_made_link &&
+    !suppressWarnings(file.symlink(file.path(ml_tmp, "ml-1m"), "data/ml-1m"))) {
+  file.copy(file.path(ml_tmp, "ml-1m"), "data", recursive = TRUE)
+}
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Section 13.2: MovieLens 1M Dataset](https://wesmckinney.com/book/data-analysis-examples.html) of Chapter 13 from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will join three tables of movie ratings, users, and movies, and then measure how much women and men, and viewers in general, disagree about films and genres, using **[pandas](https://pandas.pydata.org/docs/)** and **[Matplotlib](https://matplotlib.org/stable/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `movielens`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"MovieLens 1M Dataset"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with two lines, `work_files` and `data/`, followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named movielens. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"MovieLens 1M Dataset\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with two lines, work_files and data/, followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+data/
+```
+
+###
+
+MovieLens is a movie recommendation site run by GroupLens, a research group at the University of Minnesota. Data like these, with many people each rating many items, are the raw material for recommendation systems.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `pandas as pd` and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports pandas as pd and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+Every step in this tutorial reads, joins, groups, or plots tables, so **pandas** and **Matplotlib** are all it needs. The chapter's code reads the same three files that you will download.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `movielens` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the movielens repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+movielens $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The data come from GroupLens, which distributes them from its own site with a README describing each field. Your `.gitignore` already lists `data/`, so whatever you download there stays on your computer and out of your public repo.
+
+## Merging ratings, users, and movies
+
+The MovieLens 1M dataset spreads one million ratings across three tables. This section reads each table, joins them into one, and compares the average ratings that women and men gave to the most-rated films.
+
+### Exercise 1
+
+Download `ml-1m.zip` from GroupLens at `https://files.grouplens.org/datasets/movielens/ml-1m.zip` and unzip it into `data/`, which creates the folder `data/ml-1m`. In the bash Terminal, run `ls data/ml-1m`.
+
+CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-1
+#| echo: false
+learnr2::question(
+  "Download ml-1m.zip from GroupLens at https://files.grouplens.org/datasets/movielens/ml-1m.zip and unzip it into data/, which creates the folder data/ml-1m. In the bash Terminal, run ls data/ml-1m. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+movielens $ ls data/ml-1m
+README  movies.dat  ratings.dat  users.dat
+```
+
+###
+
+GroupLens lets anyone use these data for research, but its terms forbid passing them on without permission, so this tutorial does not include a copy. For the same reason, your `.gitignore` keeps `data/` out of the repo you publish.
+
+### Exercise 2
+
+Add a chunk that reads `data/ml-1m/users.dat`, whose fields are separated by two colons and which has no header row, into a DataFrame, `users`, with columns `user_id`, `gender`, `age`, `occupation`, and `zip`. Show its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/ml-1m/users.dat, whose fields are separated by two colons and which has no header row, into a DataFrame, users, with columns user_id, gender, age, occupation, and zip. Show its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-2-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+print(users.shape)
+users.head()
+```
+
+###
+
+`users` has one row for each of 6,040 users. A separator of more than one character, like `::`, needs **pandas**'s slower Python parsing engine rather than its default C engine.
+
+### Exercise 3
+
+Change the code to count the users in each age group, in order of the age codes. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-3
+#| echo: false
+learnr2::question(
+  "Change the code to count the users in each age group, in order of the age codes. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-3-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+users["age"].value_counts().sort_index()
+```
+
+###
+
+The ages are codes for ranges, not ages, and each code is the low end of its range: 1 means under 18, 18 means 18 to 24, 25 means 25 to 34, and 56 means 56 or older. The largest group, with 2,096 users, is 25 to 34.
+
+### Exercise 4
+
+Change the code to also read `data/ml-1m/ratings.dat`, laid out the same way, into `ratings`, with columns `user_id`, `movie_id`, `rating`, and `timestamp`. Show its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-4
+#| echo: false
+learnr2::question(
+  "Change the code to also read data/ml-1m/ratings.dat, laid out the same way, into ratings, with columns user_id, movie_id, rating, and timestamp. Show its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-4-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+print(ratings.shape)
+ratings.head()
+```
+
+###
+
+Each of the 1,000,209 rows is one user's rating of one movie, from one to five stars, with a timestamp in seconds since 1970. Reading this 24 MB file with a two-colon separator takes the slow Python engine about a second, so our code splits on single colons with the fast default engine and keeps every other field, which gives the same table in a small fraction of the time.
+
+### Exercise 5
+
+Change the code to summarize how many ratings each user gave. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-5
+#| echo: false
+learnr2::question(
+  "Change the code to summarize how many ratings each user gave. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-5-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+ratings.groupby("user_id").size().describe()
+```
+
+###
+
+Every user rated at least 20 movies, and the median user rated 96, while the busiest rated 2,314. The minimum of exactly 20 is a rule of the dataset, which kept only users with 20 or more ratings, so it says nothing about MovieLens users in general.
+
+### Exercise 6
+
+Change the code to also read `data/ml-1m/movies.dat`, which has the same separator, no header, and Latin-1 text encoding, into `movies`, with columns `movie_id`, `title`, and `genres`. Show its size and first five rows, and print how many distinct movies appear in `ratings`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-6
+#| echo: false
+learnr2::question(
+  "Change the code to also read data/ml-1m/movies.dat, which has the same separator, no header, and Latin-1 text encoding, into movies, with columns movie_id, title, and genres. Show its size and first five rows, and print how many distinct movies appear in ratings. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-6-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+print(movies.shape)
+print(ratings["movie_id"].nunique())
+movies.head()
+```
+
+###
+
+`movies` lists 3,883 movies, but only 3,706 of them were ever rated, so 177 movies have no ratings at all. A join that keeps only matching rows will quietly drop those 177.
+
+### Exercise 7
+
+Change the code to join `ratings` with `users` and then with `movies` into one DataFrame, `data`, matching on the columns they share. Show its size and its first row. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-7
+#| echo: false
+learnr2::question(
+  "Change the code to join ratings with users and then with movies into one DataFrame, data, matching on the columns they share. Show its size and its first row. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-7-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+print(data.shape)
+data.iloc[0]
+```
+
+###
+
+The join kept all 1,000,209 ratings and added each rater's details and each movie's title and genres to every row. **pandas** found the keys on its own from the shared column names, `user_id` and then `movie_id`.
+
+### Exercise 8
+
+Change the code to show the share of all ratings given by women and by men. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-8
+#| echo: false
+learnr2::question(
+  "Change the code to show the share of all ratings given by women and by men. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-8-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+data["gender"].value_counts(normalize=True).round(3)
+```
+
+###
+
+Men gave 75.4 percent of the ratings, so any average over all ratings mostly reflects men's tastes. Comparing women and men film by film, as the next exercises do, avoids that imbalance.
+
+### Exercise 9
+
+Change the code to show the mean rating of each title by women and by men, with one row per title and one column per gender. Show the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-9
+#| echo: false
+learnr2::question(
+  "Change the code to show the mean rating of each title by women and by men, with one row per title and one column per gender. Show the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-9-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean").head()
+```
+
+###
+
+This table has a row for every rated title, including obscure ones such as *\$1,000,000 Duck* (1971). A mean based on a few dozen ratings, or a single one, can land almost anywhere on the five-star scale.
+
+### Exercise 10
+
+Change the code to count the ratings of each title, and print how many titles have at least 250 ratings and how many titles there are in all. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-10
+#| echo: false
+learnr2::question(
+  "Change the code to count the ratings of each title, and print how many titles have at least 250 ratings and how many titles there are in all. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-10-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+print((ratings_by_title >= 250).sum())
+len(ratings_by_title)
+```
+
+###
+
+Only 1,216 of the 3,706 rated titles have 250 or more ratings. The chapter calls the cutoff arbitrary, and it trades away most titles for means that rest on enough ratings to trust.
+
+### Exercise 11
+
+Change the code to keep the mean ratings by gender only for titles with at least 250 ratings, store them as `mean_ratings`, and show the five titles that women rated highest. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-11
+#| echo: false
+learnr2::question(
+  "Change the code to keep the mean ratings by gender only for titles with at least 250 ratings, store them as mean_ratings, and show the five titles that women rated highest. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-11-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+mean_ratings.sort_values("F", ascending=False).head()
+```
+
+###
+
+Three of the top five are Wallace and Gromit releases from the British studio Aardman, and men rated all five highly too, between 4.39 and 4.49. Women's favorites seem to be men's favorites as well.
+
+### Exercise 12
+
+Change the code to draw a scatter plot of men's mean rating against women's mean rating, one point per title in `mean_ratings`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: merging-ratings-users-and-movies-12
+#| echo: false
+learnr2::question(
+  "Change the code to draw a scatter plot of men's mean rating against women's mean rating, one point per title in mean_ratings. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-12-answer
+#| echo: true
+#| fig-alt: "Scatter plot of men's mean rating against women's mean rating for 1,216 titles with at least 250 ratings. The points form a tight band running from lower left to upper right."
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+
+fig, ax = plt.subplots()
+ax.scatter(mean_ratings["F"], mean_ratings["M"])
+ax.set_xlabel("F")
+ax.set_ylabel("M")
+plt.show()
+```
+
+###
+
+The points form a narrow band rising from lower left to upper right, so a film that women rate highly, men usually rate highly too. A diagonal line would show which side of equal each film falls on.
+
+### Exercise 13
+
+Add a diagonal line where the two means are equal, and make the points partly transparent. Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: merging-ratings-users-and-movies-13
+#| echo: false
+learnr2::question(
+  "Add a diagonal line where the two means are equal, and make the points partly transparent. Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: merging-ratings-users-and-movies-13-answer
+#| echo: true
+#| fig-alt: "Scatter plot of men's mean rating against women's mean rating for 1,216 films, with a diagonal line of equal ratings. The points hug the diagonal, and the two means are correlated at 0.92."
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+r = mean_ratings["F"].corr(mean_ratings["M"])
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.scatter(mean_ratings["F"], mean_ratings["M"], alpha=0.3)
+ax.plot([1.5, 4.7], [1.5, 4.7], color="black", linewidth=1)
+fig.suptitle("Mean Rating by Women and by Men for Each Film", fontweight="bold")
+ax.set_title(f"Across 1,216 films, the two means are closely correlated (r = {r:.2f})", fontsize=10)
+ax.set_xlabel("Mean rating by women (stars)")
+ax.set_ylabel("Mean rating by men (stars)")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: MovieLens 1M from Python for Data Analysis, 3rd edition (films with 250 or more ratings)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The correlation of 0.92 says that men and women rank films in much the same order. Points above the line are films men liked more, and points below are films women liked more, and few sit far from it.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: merging-ratings-users-and-movies-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The scatter plot shows, for each of 1,216 films with at least 250 ratings, the mean rating by men against the mean rating by women, with a line where the two are equal. The points hug the line, and the two means are correlated at 0.92.
+
+###
+
+Agreement across all films can still hide strong disagreement about a few of them. The films farthest from the diagonal are the ones to look for next.
+
+### Exercise 15
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add MovieLens ratings by gender
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: merging-ratings-users-and-movies-15
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add MovieLens ratings by gender\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+movielens $ git log --oneline -3
+5e8b2d0 Add MovieLens ratings by gender
+c13f7a9 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+The chapter notes that the three-table layout makes simple questions, such as a movie's mean rating by gender and age, awkward until the tables are joined. Joining first and then grouping is the usual pattern for data stored this way.
+
+## Measuring rating disagreement
+
+Women and men agree about most films, but not about all of them. This section finds the films they disagree about most, the films that divide viewers regardless of gender, and the genres where the gender gap is largest.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that rebuilds `mean_ratings`, adds a column, `diff`, equal to men's mean minus women's mean, and shows the five titles that women preferred most strongly. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that rebuilds mean_ratings, adds a column, diff, equal to men's mean minus women's mean, and shows the five titles that women preferred most strongly. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-1-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+mean_ratings["diff"] = mean_ratings["M"] - mean_ratings["F"]
+mean_ratings.sort_values("diff").head()
+```
+
+###
+
+A negative `diff` means women rated the film higher, and *Dirty Dancing* tops the list, with women's mean 0.83 stars above men's. The list also includes the musical *Grease* and the dramas *Little Women* and *Steel Magnolias*.
+
+### Exercise 2
+
+Change the code to show the five titles that men preferred most strongly. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-2
+#| echo: false
+learnr2::question(
+  "Change the code to show the five titles that men preferred most strongly. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-2-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+mean_ratings["diff"] = mean_ratings["M"] - mean_ratings["F"]
+mean_ratings.sort_values("diff", ascending=False).head()
+```
+
+###
+
+Men's strongest preference is for the western *The Good, the Bad and the Ugly*, by 0.73 stars, followed by two broad comedies and a war film. These gaps are about as large as the largest ones in women's favor.
+
+### Exercise 3
+
+Change the code to summarize the `diff` column across all titles in `mean_ratings`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-3
+#| echo: false
+learnr2::question(
+  "Change the code to summarize the diff column across all titles in mean_ratings. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-3-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+mean_ratings["diff"] = mean_ratings["M"] - mean_ratings["F"]
+mean_ratings["diff"].describe().round(3)
+```
+
+###
+
+The typical gap is close to zero, with a median of -0.010 stars, and half of all films fall between -0.141 and 0.116. Films with gaps as large as the ones just listed are rare exceptions.
+
+### Exercise 4
+
+Change the code to compute the standard deviation of the ratings of each title with at least 250 ratings, and show the ten titles with the largest. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-4
+#| echo: false
+learnr2::question(
+  "Change the code to compute the standard deviation of the ratings of each title with at least 250 ratings, and show the ten titles with the largest. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-4-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+data = pd.merge(pd.merge(ratings, users), movies)
+ratings_by_title = data.groupby("title").size()
+active_titles = ratings_by_title.index[ratings_by_title >= 250]
+mean_ratings = (
+    data.pivot_table(values="rating", index="title", columns="gender", aggfunc="mean")
+    .loc[active_titles]
+)
+data.groupby("title")["rating"].std().loc[active_titles].sort_values(ascending=False).head(10)
+```
+
+###
+
+The *standard deviation* of a film's ratings measures how far they typically fall from the film's mean, so a large one means viewers disagree, whatever their gender. *Dumb & Dumber* divides viewers most, at 1.32 stars, and it also appeared among the films men preferred.
+
+### Exercise 5
+
+In your own words, what is the standard deviation of a film's ratings?
+
+```{r}
+#| label: measuring-rating-disagreement-5
+#| echo: false
+learnr2::question(
+  "In your own words, what is the standard deviation of a film's ratings?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The standard deviation of a film's ratings measures how spread out they are, how far a typical rating falls from the film's mean rating. A large standard deviation means viewers disagree about the film, with many high and many low ratings.
+
+###
+
+Variance, the square of the standard deviation, measures the same spread in units of squared stars. The standard deviation is usually easier to read, because it is in stars, like the ratings themselves.
+
+### Exercise 6
+
+Replace the code with code that reads the three tables, splits each movie's `genres` into a list, and then gives each movie one row per genre in a new column, `genre`. Show the first ten rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-6
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads the three tables, splits each movie's genres into a list, and then gives each movie one row per genre in a new column, genre. Show the first ten rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-6-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+movies_exploded.head(10)
+```
+
+###
+
+A movie can belong to several genres, stored as one string separated by vertical bars, so *Toy Story* is listed under Animation, Children's, and Comedy. Giving each genre its own row, called *exploding* a list column, lets the genre be used for grouping like any other column.
+
+### Exercise 7
+
+Change the code to count the movies in each genre. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-7
+#| echo: false
+learnr2::question(
+  "Change the code to count the movies in each genre. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-7-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+movies_exploded["genre"].value_counts()
+```
+
+###
+
+There are 18 genres, led by Drama with 1,603 movies and Comedy with 1,200, while Film-Noir has only 44. The counts add up to more than the 3,883 movies because many movies have several genres.
+
+### Exercise 8
+
+Change the code to join the exploded movies with `ratings` and `users`, and show the mean rating for each genre and age group, with one column per age group, rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-8
+#| echo: false
+learnr2::question(
+  "Change the code to join the exploded movies with ratings and users, and show the mean rating for each genre and age group, with one column per age group, rounded to two decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-8-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+ratings_with_genre = pd.merge(pd.merge(movies_exploded, ratings), users)
+ratings_with_genre.groupby(["genre", "age"])["rating"].mean().unstack("age").round(2)
+```
+
+###
+
+In every genre, users aged 56 and over give higher mean ratings than those aged 18 to 24. Older users rate more generously across the board, so a comparison of genres by age mostly shows that general shift.
+
+### Exercise 9
+
+Change the code to show the mean rating for each genre by women and by men, with a `diff` column of men's mean minus women's mean, sorted by `diff`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: measuring-rating-disagreement-9
+#| echo: false
+learnr2::question(
+  "Change the code to show the mean rating for each genre by women and by men, with a diff column of men's mean minus women's mean, sorted by diff. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-9-answer
+#| echo: true
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+ratings_with_genre = pd.merge(pd.merge(movies_exploded, ratings), users)
+genre_gap = (
+    ratings_with_genre.pivot_table(values="rating", index="genre", columns="gender", aggfunc="mean")
+    .assign(diff=lambda d: d["M"] - d["F"])
+    .sort_values("diff")
+)
+genre_gap.round(3)
+```
+
+###
+
+Women rate children's films and musicals 0.21 stars higher than men do, while men's largest edge is 0.10 stars, for westerns. Even the widest genre gap is a quarter of the gap for *Dirty Dancing* alone.
+
+### Exercise 10
+
+Change the code to draw a horizontal bar chart of the `diff` for each genre. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: measuring-rating-disagreement-10
+#| echo: false
+learnr2::question(
+  "Change the code to draw a horizontal bar chart of the diff for each genre. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-10-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of men's minus women's mean rating for 18 genres, sorted. Children's and Musical have the longest negative bars, and Western has the longest positive bar."
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+ratings_with_genre = pd.merge(pd.merge(movies_exploded, ratings), users)
+genre_gap = (
+    ratings_with_genre.pivot_table(values="rating", index="genre", columns="gender", aggfunc="mean")
+    .assign(diff=lambda d: d["M"] - d["F"])
+    .sort_values("diff")
+)
+
+genre_gap["diff"].plot.barh()
+plt.show()
+```
+
+###
+
+Most bars are tiny, and the long ones point left, toward genres women rate higher. War, Drama, and Action show almost no gap at all.
+
+### Exercise 11
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Color the bars by which group rated the genre higher. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: measuring-rating-disagreement-11
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Color the bars by which group rated the genre higher. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: measuring-rating-disagreement-11-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of men's mean rating minus women's mean rating for 18 genres, with bars colored by which group rated the genre higher. Women rate children's films and musicals 0.21 stars higher, and men rate westerns 0.10 stars higher."
+users = pd.read_table("data/ml-1m/users.dat", sep="::", header=None, engine="python",
+                      names=["user_id", "gender", "age", "occupation", "zip"])
+ratings = pd.read_csv("data/ml-1m/ratings.dat", sep=":", header=None, usecols=[0, 2, 4, 6],
+                      names=["user_id", "movie_id", "rating", "timestamp"])
+movies = pd.read_table("data/ml-1m/movies.dat", sep="::", header=None, engine="python",
+                       encoding="latin-1", names=["movie_id", "title", "genres"])
+movies_exploded = (
+    movies.assign(genre=movies["genres"].str.split("|"))
+    .drop(columns="genres")
+    .explode("genre")
+)
+ratings_with_genre = pd.merge(pd.merge(movies_exploded, ratings), users)
+genre_gap = (
+    ratings_with_genre.pivot_table(values="rating", index="genre", columns="gender", aggfunc="mean")
+    .assign(diff=lambda d: d["M"] - d["F"])
+    .sort_values("diff")
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.barh(genre_gap.index, genre_gap["diff"],
+        color=["C1" if d < 0 else "C0" for d in genre_gap["diff"]])
+ax.axvline(0, color="black", linewidth=0.8)
+fig.suptitle("Gender Gap in Mean Rating by Genre", fontweight="bold")
+ax.set_title("Women rate children's films and musicals 0.21 stars higher than men do", fontsize=10)
+ax.set_xlabel("Men's mean rating minus women's (stars)")
+ax.set_ylabel("Genre")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: MovieLens 1M from Python for Data Analysis, 3rd edition (1,000,209 ratings)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Each genre's mean pools all of its ratings, so a popular film counts many times over and an obscure one barely counts. The gaps are averages over very different films, which is one reason they are so much smaller than the gaps for single films.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: measuring-rating-disagreement-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows, for each of 18 genres, men's mean rating minus women's, with bars colored by which group rated the genre higher. Women rate children's films and musicals about 0.21 stars higher, men rate westerns 0.10 stars higher, and most genres show almost no gap.
+
+###
+
+The chapter presents this kind of slicing as preparation for machine learning, which it leaves to other books. A recommendation system would use the same joined, per-user ratings to predict what each person will like.
+
+## Summary
+
+This tutorial covered [Section 13.2: MovieLens 1M Dataset](https://wesmckinney.com/book/data-analysis-examples.html) of Chapter 13 from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You joined three tables of movie ratings, users, and movies, and then measured how much women and men, and viewers in general, disagree about films and genres, using **pandas** and **Matplotlib**.
+
+For more, read about the dataset and its later, larger versions on the [GroupLens MovieLens page](https://grouplens.org/datasets/movielens/), and the **pandas** guide to [merging and joining](https://pandas.pydata.org/docs/user_guide/merging.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `movielens` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your movielens repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/movielens/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` ends on two findings: women and men rank films in much the same order, and the gender gap by genre is far smaller than the gaps for a handful of single films. Both came from joining three tables and then grouping.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/movielens/work.html
+```
+
+###
+
+GroupLens has released larger MovieLens datasets since this one, with tens of millions of ratings. The same joining and grouping steps work on them, though the files take longer to read.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "movielens")
+```
+
+```{r}
+#| label: cleanup
+#| include: false
+if (ml_made_link) {
+  if (nzchar(Sys.readlink("data/ml-1m"))) {
+    file.remove("data/ml-1m")
+  } else {
+    unlink("data/ml-1m", recursive = TRUE)
+  }
+}
+if (ml_made_data) unlink("data", recursive = TRUE)
+unlink(ml_tmp, recursive = TRUE)
+```
