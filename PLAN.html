@@ -35,7 +35,7 @@
 <div id="plan-mckinneypydata" class="section level1">
 
 <p>One row per tutorial, in <code>ordering</code>. Read <a href="PROJECT-GUIDE.html"><code>PROJECT-GUIDE.md</code></a> first, and copy the reference tutorial, <code>inst/tutorials/preliminaries/</code>. Book pages are <code>https://wesmckinney.com/book/&lt;page&gt;.html</code>. Data paths under “Source” are in the book’s repository, <a href="https://github.com/wesm/pydata-book" class="external-link">wesm/pydata-book</a>, <code>3rd-edition</code> branch.</p>
-<p><strong>Status:</strong> 1 to 13 and 15 to 19 are written. 14 (<code>movielens</code>) is on hold for a licensing decision: GroupLens does not allow redistribution of the MovieLens data without permission.</p>
+<p><strong>Status:</strong> all 19 are written. 14 (<code>movielens</code>) ships no data: GroupLens does not allow redistribution, so students download <code>ml-1m.zip</code> from GroupLens and the render downloads it too.</p>
 <div class="section level2">
 <h2 id="how-chapters-map-to-tutorials">How chapters map to tutorials<a class="anchor" aria-label="anchor" href="#how-chapters-map-to-tutorials"></a></h2>
 <ul><li>
@@ -117,7 +117,7 @@
 <td>Data Cleaning and Preparation</td>
 <td><a href="https://wesmckinney.com/book/data-cleaning.html" class="external-link">Ch 7</a></td>
 <td>
-<strong>Missing data and transformation</strong> (7.1–7.2): dropping and filling, duplicates, mapping, binning ages, outliers, sampling, on the FDIC failed-bank list (<code>fdic_failed_bank_list.html</code>, 547 banks), in place of the chapter’s MovieLens genre indicators, because MovieLens may not be redistributed.</td>
+<strong>Missing data and transformation</strong> (7.1–7.2): dropping and filling, duplicates, mapping, binning ages, outliers, sampling, on the FDIC failed-bank list (<code>fdic_failed_bank_list.html</code>, 547 banks), in place of the chapter’s MovieLens genre indicators, because MovieLens may not be redistributed (tutorial 14 downloads it instead).</td>
 <td>
 <strong>Extension types, strings, and categoricals</strong> (7.3–7.5): nullable types, string methods and the chapter’s email regex, then categoricals, ending on the memory of 10 million labels as strings versus a categorical. Made-up data from the chapter.</td>
 <td>Written</td>
@@ -183,7 +183,7 @@
 <strong>Merging ratings, users, and movies</strong> (13.2): the three tables joined, mean rating by gender for titles with 250 or more ratings. <code>movies.dat</code>, <code>ratings.dat</code>, <code>users.dat</code> (<code>datasets/movielens/</code>).</td>
 <td>
 <strong>Measuring rating disagreement</strong> (13.2): gender gap in mean rating, standard deviation of ratings by title, genre breakdowns. Same files.</td>
-<td>On hold</td>
+<td>Written</td>
 </tr><tr><td>15</td>
 <td><code>baby-names</code></td>
 <td>US Baby Names 1880–2010</td>
@@ -239,7 +239,7 @@
 <li>
 <strong>Network (6).</strong> The GitHub API request in section 6.3 is made once and saved as JSON (guide §6, <em>Data from an API</em>). No tutorial makes a web request at render time.</li>
 <li>
-<strong>Heavy data (14, 15, 16, 17).</strong> Settled for the written tutorials, every row kept (formats in the project guide): <code>baby-names</code> ships a tar.xz of the 131 yearly files, <code>usda-food</code> the JSON gzipped, and <code>fec-donations</code> an xz CSV of 5 of the 16 columns. <code>movielens</code> (14) is on hold, so its <code>ratings.dat</code> (24 MB) has no format agreed.</li>
+<strong>Heavy data (14, 15, 16, 17).</strong> Settled for the written tutorials, every row kept (formats in the project guide): <code>baby-names</code> ships a tar.xz of the 131 yearly files, <code>usda-food</code> the JSON gzipped, and <code>fec-donations</code> an xz CSV of 5 of the 16 columns. <code>movielens</code> (14) ships no data at all, because GroupLens forbids redistribution of <code>ratings.dat</code> (24 MB): students download <code>ml-1m.zip</code> from <code>https://files.grouplens.org/datasets/movielens/ml-1m.zip</code>.</li>
 <li>
 <strong>Slow chunks.</strong> Reading the large files above may be slow enough to need the caching arc (guide §2). Time each read before deciding.</li>
 <li>

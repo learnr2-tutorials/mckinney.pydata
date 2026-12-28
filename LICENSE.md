@@ -51,6 +51,7 @@ here too:
 | `bitly-data` | `example.txt` | Book repository (MIT), `datasets/bitly_usagov/`. Bitly and USA.gov click feed, 16 March 2012; no separate license is stated in the repository. |
 | `baby-names` | `babynames.tar.xz` | Book repository (MIT), `datasets/babynames/`. US Social Security Administration national baby-name files (US government data). |
 | `usda-food` | `database.json.gz` | Book repository (MIT), `datasets/usda_food/`. US Department of Agriculture food nutrient database (US government data), converted to JSON by Ashley Williams. |
+| `movielens` | none | No MovieLens data ship. GroupLens Research (University of Minnesota) does not allow redistribution without its permission, so students download `ml-1m.zip` from <https://files.grouplens.org/datasets/movielens/ml-1m.zip>. |
 | `fec-donations` | `fec.csv.xz` | Book repository (MIT), `datasets/fec/`. US Federal Election Commission 2012 presidential contribution records (US government data). Five of 16 columns, every row. |
 
 See

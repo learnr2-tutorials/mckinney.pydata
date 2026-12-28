@@ -230,16 +230,22 @@ plt.show()
 
 ## Data
 
-Most data come from the book’s repository (MIT); a few files are public
-data from another body, named in the tutorial’s `data/README.txt` and in
+Most data come from the book’s repository (MIT), with one exception,
+`movielens`, described below. A few files are public data from another
+body, named in the tutorial’s `data/README.txt` and in
 `inst/COPYRIGHTS`. **Every tutorial ships its own copy of each data file
 it uses, in its own `data/` folder**, with a line in its
-`data/README.txt` giving the source path and what the file holds.
-Nothing is shared between tutorials through
+`data/README.txt` giving the source path and what the file holds. With
+one exception, nothing is shared between tutorials through
 [`system.file()`](https://rdrr.io/r/base/system.file.html), and each
-tutorial’s download prompt points at its own files. A copy that is
-identical to another tutorial’s says so in its README line. `PLAN.md`
-lists each tutorial’s data.
+tutorial’s download prompt points at its own files. The exception is
+`ipython-system`, which takes `macrodata.csv` from `preliminaries`, both
+in its setup chunk
+([`system.file()`](https://rdrr.io/r/base/system.file.html)) and in its
+download address. The tests allow this, so the “Shared” lines in
+`preliminaries/data/README.txt` stay. A copy that is identical to
+another tutorial’s says so in its README line. `PLAN.md` lists each
+tutorial’s data.
 
 ### Large data
 
@@ -256,10 +262,16 @@ tutorial’s data stay under 5 MB:
 ### MovieLens
 
 The chapter 7 example data, MovieLens `movies.dat`, may not be
-redistributed (GroupLens requires permission). `data-cleaning` therefore
-uses the FDIC failed-bank list, `fdic_failed_bank_list.html`, in its
-place for the same techniques. The `movielens` tutorial (14) is on hold
-for the same reason.
+redistributed (GroupLens requires permission), so `data-cleaning` uses
+the FDIC failed-bank list, `fdic_failed_bank_list.html`, in its place
+for the same techniques.
+
+`movielens` (14) ships no data folder. It is the exception to “all data
+come from the book’s repository” and to the rule against depending on a
+third-party address at render time: students download `ml-1m.zip` from
+`https://files.grouplens.org/datasets/movielens/ml-1m.zip`, and our
+render downloads it into a temporary directory. **Rendering it needs
+network access to `files.grouplens.org`.**
 
 ## Departures from the guide and style rules
 
@@ -270,8 +282,8 @@ for the same reason.
 - **Chapter 13 becomes five tutorials, and the appendices are included**
   (guide §7, *One tutorial per chapter*). Chapter 13 is five unrelated
   analyses of five datasets, so each section is a tutorial (orderings 13
-  to 17; 14, MovieLens, is on hold). The appendices follow (18, 19).
-  From 13 on, `ordering` is not the chapter number.
+  to 17). The appendices follow (18, 19). From 13 on, `ordering` is not
+  the chapter number.
 - **Chapter 1 uses data the chapter does not** (guide §7, *Its data*).
   The chapter has no dataset and no code, but it describes the book’s
   data and the libraries. Its tutorial uses two of the book’s own files,

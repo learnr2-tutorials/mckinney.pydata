@@ -47,15 +47,19 @@ chapters that apply both.
   another.
 
 No tutorial requires setup from an earlier one. Each ships its own copy
-of its data files, so any path works. A few tutorials do refer back to
-an earlier one, and it helps to have done that one first:
+of its data files, so any path works, with one exception: *MovieLens 1M
+Dataset* ships no data, because GroupLens does not allow redistribution,
+so students download it from GroupLens and rendering it needs network
+access. A few tutorials do refer back to an earlier one, and it helps to
+have done that one first:
 
 - *Data Cleaning and Preparation* refers to *Data Loading, Storage, and
   File Formats*, whose saved FDIC failed-bank page it uses again.
 - *Data Wrangling: Join, Combine, and Reshape* refers to *Data Cleaning
   and Preparation*, for the nullable `Int64` type.
 - *More on the IPython System* refers to *Preliminaries*, which first
-  explored the quarterly economic data it times.
+  explored the quarterly economic data it times, and takes its copy of
+  `macrodata.csv` from it.
 
 Beyond those, each tutorial assumes the book’s earlier chapters, in
 order: pandas (*Getting Started with pandas*) before every tutorial from
@@ -97,9 +101,8 @@ learnr2::run_tutorial(name = "preliminaries", package = "mckinney.pydata")
   [Chapter 12](https://wesmckinney.com/book/modeling.html).
 - *Bitly Data from 1.USA.gov* (“bitly-data”). [Chapter 13, Section
   13.1](https://wesmckinney.com/book/data-analysis-examples.html).
-- *MovieLens 1M Dataset*. [Chapter 13, Section
-  13.2](https://wesmckinney.com/book/data-analysis-examples.html). Not
-  yet available.
+- *MovieLens 1M Dataset* (“movielens”). [Chapter 13, Section
+  13.2](https://wesmckinney.com/book/data-analysis-examples.html).
 - *US Baby Names 1880–2010* (“baby-names”). [Chapter 13, Section
   13.3](https://wesmckinney.com/book/data-analysis-examples.html).
 - *USDA Food Database* (“usda-food”). [Chapter 13, Section

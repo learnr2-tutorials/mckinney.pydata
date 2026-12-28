@@ -176,7 +176,7 @@
 </div>
 <div class="section level2">
 <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a></h2>
-<p>Most data come from the book’s repository (MIT); a few files are public data from another body, named in the tutorial’s <code>data/README.txt</code> and in <code>inst/COPYRIGHTS</code>. <strong>Every tutorial ships its own copy of each data file it uses, in its own <code>data/</code> folder</strong>, with a line in its <code>data/README.txt</code> giving the source path and what the file holds. Nothing is shared between tutorials through <code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code>, and each tutorial’s download prompt points at its own files. A copy that is identical to another tutorial’s says so in its README line. <code>PLAN.md</code> lists each tutorial’s data.</p>
+<p>Most data come from the book’s repository (MIT), with one exception, <code>movielens</code>, described below. A few files are public data from another body, named in the tutorial’s <code>data/README.txt</code> and in <code>inst/COPYRIGHTS</code>. <strong>Every tutorial ships its own copy of each data file it uses, in its own <code>data/</code> folder</strong>, with a line in its <code>data/README.txt</code> giving the source path and what the file holds. With one exception, nothing is shared between tutorials through <code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code>, and each tutorial’s download prompt points at its own files. The exception is <code>ipython-system</code>, which takes <code>macrodata.csv</code> from <code>preliminaries</code>, both in its setup chunk (<code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code>) and in its download address. The tests allow this, so the “Shared” lines in <code>preliminaries/data/README.txt</code> stay. A copy that is identical to another tutorial’s says so in its README line. <code>PLAN.md</code> lists each tutorial’s data.</p>
 <div class="section level3">
 <h3 id="large-data">Large data<a class="anchor" aria-label="anchor" href="#large-data"></a></h3>
 <p>The large datasets keep every row and ship compressed, so each tutorial’s data stay under 5 MB:</p>
@@ -200,7 +200,8 @@
 </tr></tbody></table></div>
 <div class="section level3">
 <h3 id="movielens">MovieLens<a class="anchor" aria-label="anchor" href="#movielens"></a></h3>
-<p>The chapter 7 example data, MovieLens <code>movies.dat</code>, may not be redistributed (GroupLens requires permission). <code>data-cleaning</code> therefore uses the FDIC failed-bank list, <code>fdic_failed_bank_list.html</code>, in its place for the same techniques. The <code>movielens</code> tutorial (14) is on hold for the same reason.</p>
+<p>The chapter 7 example data, MovieLens <code>movies.dat</code>, may not be redistributed (GroupLens requires permission), so <code>data-cleaning</code> uses the FDIC failed-bank list, <code>fdic_failed_bank_list.html</code>, in its place for the same techniques.</p>
+<p><code>movielens</code> (14) ships no data folder. It is the exception to “all data come from the book’s repository” and to the rule against depending on a third-party address at render time: students download <code>ml-1m.zip</code> from <code>https://files.grouplens.org/datasets/movielens/ml-1m.zip</code>, and our render downloads it into a temporary directory. <strong>Rendering it needs network access to <code>files.grouplens.org</code>.</strong></p>
 </div>
 </div>
 <div class="section level2">
@@ -208,7 +209,7 @@
 <ul><li>
 <strong><code>work.qmd</code> instead of <code>analysis.qmd</code></strong> (guide §2, §4, §5). As in <code>vanderplas.handbook</code> and <code>PPBDS/techne.tutorials</code>, the student’s file is <code>work.qmd</code> (<code>work.html</code>, <code>work_files</code> in <code>.gitignore</code>, <code>work.qmd</code> on GitHub, <code>quarto publish gh-pages work.qmd</code>). The tests check it.</li>
 <li>
-<strong>Chapter 13 becomes five tutorials, and the appendices are included</strong> (guide §7, <em>One tutorial per chapter</em>). Chapter 13 is five unrelated analyses of five datasets, so each section is a tutorial (orderings 13 to 17; 14, MovieLens, is on hold). The appendices follow (18, 19). From 13 on, <code>ordering</code> is not the chapter number.</li>
+<strong>Chapter 13 becomes five tutorials, and the appendices are included</strong> (guide §7, <em>One tutorial per chapter</em>). Chapter 13 is five unrelated analyses of five datasets, so each section is a tutorial (orderings 13 to 17). The appendices follow (18, 19). From 13 on, <code>ordering</code> is not the chapter number.</li>
 <li>
 <strong>Chapter 1 uses data the chapter does not</strong> (guide §7, <em>Its data</em>). The chapter has no dataset and no code, but it describes the book’s data and the libraries. Its tutorial uses two of the book’s own files, <code>tips.csv</code> and <code>macrodata.csv</code>, which later chapters analyze, rather than invented data.</li>
 <li>

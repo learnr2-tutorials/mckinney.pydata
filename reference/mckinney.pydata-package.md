@@ -41,7 +41,7 @@ tutorial with
 
 - *Bitly Data from 1.USA.gov* (`bitly-data`). Chapter 13, Section 13.1.
 
-- *MovieLens 1M Dataset*. Chapter 13, Section 13.2. Not yet available.
+- *MovieLens 1M Dataset* (`movielens`). Chapter 13, Section 13.2.
 
 - *US Baby Names 1880–2010* (`baby-names`). Chapter 13, Section 13.3.
 
