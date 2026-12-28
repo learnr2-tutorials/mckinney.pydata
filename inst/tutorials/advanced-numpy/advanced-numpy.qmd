@@ -1,0 +1,1174 @@
+---
+title: "Advanced NumPy"
+subtitle: "Strides, memory order, reshaping, broadcasting, ufunc methods, sorting, and why contiguous memory is fast."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 18
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import timeit
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Appendix A: Advanced NumPy](https://wesmckinney.com/book/advanced-numpy.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will look inside the **[NumPy](https://numpy.org/doc/stable/)** array, at how its values are laid out in memory, and use that knowledge to reshape, combine, broadcast, sort, and time arrays, with **[pandas](https://pandas.pydata.org/docs/)** for small tables and **[Matplotlib](https://matplotlib.org/stable/)** for plots. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `advanced-numpy`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Advanced NumPy"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named advanced-numpy. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Advanced NumPy\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The appendix goes beneath the arrays of Chapter 4, into how an array stores its values and into tools for rearranging them that the main chapters skip. **pandas** does most of this low-level work for you, but writing an algorithm that no library offers sometimes means doing it yourself.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `timeit`, `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports timeit, numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import timeit
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+`timeit` comes with Python and measures how long a piece of code takes to run, and the `%timeit` magic of **[IPython](https://ipython.readthedocs.io/)** is built on top of it. The module works in any Python program, including the chunks of a Quarto document.
+
+## Array internals and manipulation
+
+An array is more than a block of numbers, because it also records how to step through that block. This section looks at that bookkeeping, then reshapes, joins, splits, and repeats the appendix's small arrays, and ends by plotting where each element of an array sits in memory.
+
+### Exercise 1
+
+Add a chunk that makes a 3 by 4 by 5 array of ones and shows its shape, its data type, the number of bytes in each element, and its strides. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that makes a 3 by 4 by 5 array of ones and shows its shape, its data type, the number of bytes in each element, and its strides. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-1-answer
+#| echo: true
+arr = np.ones((3, 4, 5))
+print(arr.shape)
+print(arr.dtype)
+print(arr.itemsize)
+arr.strides
+```
+
+###
+
+Inside, an array is a pointer to a block of memory plus a data type, a shape, and *strides*, the number of bytes to move to take one step along each axis. Each `float64` takes 8 bytes, so the next element in a row is 8 bytes on, the next row 40 bytes on, and the next 4 by 5 block 160 bytes on.
+
+### Exercise 2
+
+Change the code to make the integers 0 to 11 as a 3 by 4 array, and a view keeping every other row with the columns reversed. Show both arrays' strides, the view, and whether the two share memory. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-2
+#| echo: false
+learnr2::question(
+  "Change the code to make the integers 0 to 11 as a 3 by 4 array, and a view keeping every other row with the columns reversed. Show both arrays' strides, the view, and whether the two share memory. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-2-answer
+#| echo: true
+arr = np.arange(12).reshape((3, 4))
+view = arr[::2, ::-1]
+print(arr.strides)
+print(view.strides)
+print(view)
+np.shares_memory(arr, view)
+```
+
+###
+
+The slice copies nothing. It is a *view* of the same memory with strides of 64 and -8 bytes, so it skips a row at each step down and walks each row backward, and a value changed through the view changes `arr` too.
+
+### Exercise 3
+
+In your own words, what is a stride?
+
+```{r}
+#| label: array-internals-and-manipulation-3
+#| echo: false
+learnr2::question(
+  "In your own words, what is a stride?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A stride is the number of bytes an array moves through memory to go one step along an axis, and an array keeps one stride for each axis. Changing the strides, as slicing does, gives a new view of the same data without copying it.
+
+###
+
+In general, the larger an axis's stride, the farther each step along it jumps through memory, and the more a computation along that axis tends to cost. A negative stride is how a reversed slice runs backward without moving any data.
+
+### Exercise 4
+
+Change the code to make an array of ten unsigned 16-bit integers and one of ten 32-bit floats. Show whether each is an integer type, a floating-point type, and a number, and then the chain of parent types of a 64-bit float. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-4
+#| echo: false
+learnr2::question(
+  "Change the code to make an array of ten unsigned 16-bit integers and one of ten 32-bit floats. Show whether each is an integer type, a floating-point type, and a number, and then the chain of parent types of a 64-bit float. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-4-answer
+#| echo: true
+ints = np.ones(10, dtype=np.uint16)
+floats = np.ones(10, dtype=np.float32)
+kinds = {"integer": np.integer, "floating": np.floating, "number": np.number}
+print(pd.DataFrame(
+    {name: [np.issubdtype(a.dtype, kind) for a in (ints, floats)] for name, kind in kinds.items()},
+    index=["uint16", "float32"]
+))
+np.float64.mro()
+```
+
+###
+
+**NumPy**'s data types form a family tree, in which `float64` descends from `floating`, `inexact`, and `number`, and each family name works as a test for every type below it. Checking for any kind of integer is then one test, not a list of every integer type from `int8` to `uint64`.
+
+### Exercise 5
+
+Change the code to turn the integers 0 to 7 into a 4 by 2 array and then into a 2 by 4 array. Then turn the integers 0 to 14 into 5 rows, letting **NumPy** work out the number of columns. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-5
+#| echo: false
+learnr2::question(
+  "Change the code to turn the integers 0 to 7 into a 4 by 2 array and then into a 2 by 4 array. Then turn the integers 0 to 14 into 5 rows, letting NumPy work out the number of columns. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-5-answer
+#| echo: true
+arr = np.arange(8)
+print(arr.reshape((4, 2)))
+print(arr.reshape((4, 2)).reshape((2, 4)))
+np.arange(15).reshape((5, -1))
+```
+
+###
+
+Reshaping usually copies no data, since a new shape and new strides over the same memory are enough. A length of -1 in the new shape asks **NumPy** to infer that axis from the total size, here 15 values in 5 rows of 3.
+
+### Exercise 6
+
+Change the code to make the integers 0 to 14 as 5 rows of 3. Flatten it once reusing its memory where possible and once as a copy, flatten its transpose too, and show whether each result shares memory with the original. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-6
+#| echo: false
+learnr2::question(
+  "Change the code to make the integers 0 to 14 as 5 rows of 3. Flatten it once reusing its memory where possible and once as a copy, flatten its transpose too, and show whether each result shares memory with the original. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-6-answer
+#| echo: true
+arr = np.arange(15).reshape((5, 3))
+pd.Series({
+    "ravel": np.shares_memory(arr, arr.ravel()),
+    "flatten": np.shares_memory(arr, arr.flatten()),
+    "transpose, then ravel": np.shares_memory(arr, arr.T.ravel()),
+})
+```
+
+###
+
+*Raveling* returns a view when the values already sit in memory in the order asked for, while flattening always copies. The transpose reads the values column by column, which is not the order they sit in, so raveling it had to copy as well.
+
+### Exercise 7
+
+Change the code to join the arrays [[1, 2, 3], [4, 5, 6]] and [[7, 8, 9], [10, 11, 12]], once stacked as rows and once side by side as columns. Show both results. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-7
+#| echo: false
+learnr2::question(
+  "Change the code to join the arrays [[1, 2, 3], [4, 5, 6]] and [[7, 8, 9], [10, 11, 12]], once stacked as rows and once side by side as columns. Show both results. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-7-answer
+#| echo: true
+arr1 = np.array([[1, 2, 3], [4, 5, 6]])
+arr2 = np.array([[7, 8, 9], [10, 11, 12]])
+print(np.concatenate([arr1, arr2], axis=0))
+np.concatenate([arr1, arr2], axis=1)
+```
+
+###
+
+Joining along axis 0 stacks the two 2 by 3 arrays into a 4 by 3 array, and joining along axis 1 sets them side by side as a 2 by 6 array. **NumPy**'s other stacking helpers, by rows, by columns, or by depth, are shortcuts for this one general join.
+
+### Exercise 8
+
+Change the code to make 5 rows and 2 columns of standard normal values, from a generator with seed 12345. Split them into three pieces, the first row, the next two rows, and the last two rows, and show each piece. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-8
+#| echo: false
+learnr2::question(
+  "Change the code to make 5 rows and 2 columns of standard normal values, from a generator with seed 12345. Split them into three pieces, the first row, the next two rows, and the last two rows, and show each piece. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-8-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((5, 2))
+first, second, third = np.split(arr, [1, 3])
+print(first)
+print(second)
+print(third)
+```
+
+###
+
+Splitting reverses joining, and the positions 1 and 3 mark where the second and third pieces begin. The values match the book's, which prints them to four decimal places, because the book also draws them first from a generator seeded with 12345.
+
+### Exercise 9
+
+Change the code to enlarge the integers 0 to 2 in three ways: each value repeated three times, the values repeated two, three, and four times, and copies of the whole array laid out in two rows and two columns. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-9
+#| echo: false
+learnr2::question(
+  "Change the code to enlarge the integers 0 to 2 in three ways: each value repeated three times, the values repeated two, three, and four times, and copies of the whole array laid out in two rows and two columns. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-9-answer
+#| echo: true
+arr = np.arange(3)
+print(arr.repeat(3))
+print(arr.repeat([2, 3, 4]))
+np.tile(arr, (2, 2))
+```
+
+###
+
+Repeating copies each element in place, while tiling lays down copies of the whole array, like tiles on a floor. The appendix notes that **NumPy** needs both less often than some other array languages, because broadcasting usually does the same job without making copies.
+
+### Exercise 10
+
+Change the code to make the integers 0 to 11 as a 3 by 4 array and a copy of it stored column by column. Show both arrays' strides, and then each one's values in the order they sit in memory. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-10
+#| echo: false
+learnr2::question(
+  "Change the code to make the integers 0 to 11 as a 3 by 4 array and a copy of it stored column by column. Show both arrays' strides, and then each one's values in the order they sit in memory. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-10-answer
+#| echo: true
+arr_c = np.arange(12).reshape((3, 4))
+arr_f = np.asfortranarray(arr_c)
+print(arr_c.strides)
+print(arr_f.strides)
+print(arr_c.ravel(order="K"))
+arr_f.ravel(order="K")
+```
+
+###
+
+In *row major* order, the default, each row's values sit side by side, and in *column major* order each column's do. They are also called C and Fortran order, after the two programming languages whose matrices are laid out those ways.
+
+### Exercise 11
+
+Change the code to plot how far each element sits, in bytes, from the start of the data, taking the elements in row-by-row reading order. Draw one line for the row-major array and one for the column-major copy. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: array-internals-and-manipulation-11
+#| echo: false
+learnr2::question(
+  "Change the code to plot how far each element sits, in bytes, from the start of the data, taking the elements in row-by-row reading order. Draw one line for the row-major array and one for the column-major copy. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the byte offset of each of the 12 elements of a 3 by 4 array, read row by row, for C order and Fortran order. The C line rises steadily from 0 to 88, while the Fortran line climbs in steep steps and drops back twice."
+arr_c = np.arange(12).reshape((3, 4))
+arr_f = np.asfortranarray(arr_c)
+rows, cols = np.indices(arr_c.shape)
+
+fig, ax = plt.subplots()
+for name, a in [("C", arr_c), ("F", arr_f)]:
+    offsets = rows * a.strides[0] + cols * a.strides[1]
+    ax.plot(offsets.ravel(), marker="o", label=name)
+ax.legend()
+plt.show()
+```
+
+###
+
+The C-order line climbs 8 bytes per element, so reading along a row walks straight through memory. The Fortran-order line climbs 24 bytes per element and drops back at the start of each new row, so each read lands three elements away from the last.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: array-internals-and-manipulation-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: array-internals-and-manipulation-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the byte offset of each element of a 3 by 4 integer array, read row by row, in C order and Fortran order. C order steps 8 bytes at a time from 0 to 88, while Fortran order jumps 24 bytes at a time and doubles back at each new row."
+arr_c = np.arange(12).reshape((3, 4))
+arr_f = np.asfortranarray(arr_c)
+rows, cols = np.indices(arr_c.shape)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+for name, a in [("C order (row major)", arr_c), ("Fortran order (column major)", arr_f)]:
+    offsets = rows * a.strides[0] + cols * a.strides[1]
+    ax.plot(offsets.ravel(), marker="o", label=name)
+fig.suptitle("Where Each Element Sits in Memory, Read Row by Row", fontweight="bold")
+ax.set_title(f"C order steps {arr_c.strides[1]} bytes at a time, while Fortran order jumps {arr_f.strides[1]} and doubles back", fontsize=10)
+ax.set_xlabel("Element, in row-by-row reading order")
+ax.set_ylabel("Offset from start of data")
+ax.yaxis.set_major_formatter("{x:.0f} bytes")
+ax.legend(frameon=False, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: 3 by 4 integer array, as in Python for Data Analysis, 3rd edition, appendix A", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Both arrays hold the same twelve integers in the same 96 bytes, and only the order of those bytes differs. An operation that runs along rows suits C order, and one that runs down columns suits Fortran order.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: array-internals-and-manipulation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows, for each of the 12 elements of a 3 by 4 array read row by row, how many bytes it sits from the start of the data. In C order the offsets rise steadily by 8 bytes, while in Fortran order they jump 24 bytes at a time and fall back at each new row.
+
+###
+
+Reading data in the order it is stored is usually fastest, which is why some code converts an array to the other order before a long computation. A transpose needs no copy at all, since swapping the strides turns a C-order array into a Fortran-order one.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add array memory layout plot
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: array-internals-and-manipulation-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add array memory layout plot\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+advanced-numpy $ git log --oneline -3
+5c8e2d1 Add array memory layout plot
+a17f3b9 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+A *structured array* goes one step further, giving each element several named fields of fixed sizes, much like a row of a database table. Because every record takes the same number of bytes, such arrays are a compact way to read and write binary files, though a **pandas** DataFrame covers most of the same needs at a higher level.
+
+## Broadcasting, ufuncs, and sorting
+
+Arrays of different shapes can still be combined, as long as their shapes line up under one rule. This section demeans arrays by broadcasting, uses the extra methods of the universal functions, sorts and bins values, and ends by timing how the spacing of values in memory affects speed.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Make 4 rows and 3 columns of standard normal values with seed 12345, subtract each column's mean from that column, and show the column means before and after. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Make 4 rows and 3 columns of standard normal values with seed 12345, subtract each column's mean from that column, and show the column means before and after. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-1-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((4, 3))
+demeaned = arr - arr.mean(axis=0)
+print(arr.mean(axis=0))
+demeaned.mean(axis=0)
+```
+
+###
+
+Subtracting three column means from a 4 by 3 array is *broadcasting*, in which **NumPy** stretches the smaller array across the rows of the larger one without copying it. The leftover 5.55111512e-17 is floating-point rounding error, zero for any practical purpose.
+
+### Exercise 2
+
+Change the code to try subtracting each row's mean from that row in the same way, and print the error message. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-2
+#| echo: false
+learnr2::question(
+  "Change the code to try subtracting each row's mean from that row in the same way, and print the error message. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-2-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((4, 3))
+try:
+    arr - arr.mean(axis=1)
+except ValueError as error:
+    print(error)
+```
+
+###
+
+Two arrays can be broadcast together if, comparing their shapes from the last axis backward, each pair of lengths is equal or one of the two is 1. The four row means have shape (4,), and their 4 does not match the array's last length, 3.
+
+### Exercise 3
+
+Change the code to give the four row means a shape that the broadcasting rule accepts, subtract them, and show that shape and the largest absolute row mean left over. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-3
+#| echo: false
+learnr2::question(
+  "Change the code to give the four row means a shape that the broadcasting rule accepts, subtract them, and show that shape and the largest absolute row mean left over. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-3-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((4, 3))
+row_means = arr.mean(axis=1)[:, np.newaxis]
+demeaned = arr - row_means
+print(row_means.shape)
+np.abs(demeaned.mean(axis=1)).max()
+```
+
+###
+
+Inserting a new axis of length 1 turns the four means into a 4 by 1 column, and that 1 can stretch across the 3 columns. The same move, with the new axis placed wherever it is needed, demeans along any axis of an array with any number of dimensions.
+
+### Exercise 4
+
+Change the code to make 5 rows and 5 columns of standard normal values with seed 12346, sort every other row in place, and show, for each row, whether its values all increase from left to right. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-4
+#| echo: false
+learnr2::question(
+  "Change the code to make 5 rows and 5 columns of standard normal values with seed 12346, sort every other row in place, and show, for each row, whether its values all increase from left to right. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-4-answer
+#| echo: true
+rng = np.random.default_rng(seed=12346)
+arr = rng.standard_normal((5, 5))
+arr[::2].sort(axis=1)
+np.logical_and.reduce(arr[:, :-1] < arr[:, 1:], axis=1)
+```
+
+###
+
+A ufunc's *reduce* method applies its operation again and again along an axis, so a logical "and" over the four comparisons in a row is true only when all four are. Sorting the view of every other row sorted rows 0, 2, and 4 of `arr` itself, because a slice is a view.
+
+### Exercise 5
+
+Change the code to show running totals along each row of the integers 0 to 14 as 3 rows of 5. Then sum the integers 0 to 9 in groups at positions 0 to 4, 5 to 7, and 8 to 9. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-5
+#| echo: false
+learnr2::question(
+  "Change the code to show running totals along each row of the integers 0 to 14 as 3 rows of 5. Then sum the integers 0 to 9 in groups at positions 0 to 4, 5 to 7, and 8 to 9. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-5-answer
+#| echo: true
+arr = np.arange(15).reshape((3, 5))
+print(np.add.accumulate(arr, axis=1))
+np.add.reduceat(np.arange(10), [0, 5, 8])
+```
+
+###
+
+*Accumulate* keeps every partial result of a reduce, the way a cumulative sum does, so each row's running total ends on that row's sum, 10, 35, or 60. *Reduceat* reduces separate slices, a small group-by for arrays, here giving 10, 18, and 17.
+
+### Exercise 6
+
+Change the code to find the order of positions that would sort the values 5, 0, 1, 3, 2, and then use it to sort them. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-6
+#| echo: false
+learnr2::question(
+  "Change the code to find the order of positions that would sort the values 5, 0, 1, 3, 2, and then use it to sort them. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-6-answer
+#| echo: true
+values = np.array([5, 0, 1, 3, 2])
+indexer = values.argsort()
+print(indexer)
+values[indexer]
+```
+
+###
+
+An *indirect sort* returns the positions that would put the data in order, which the appendix calls an *indexer*, instead of the sorted data. The smallest value, 0, sits at position 1, so the indexer starts with 1, and the same indexer can reorder any other array that lines up with `values`.
+
+### Exercise 7
+
+Change the code to sort the people Bob Jones, Jane Arnold, Steve Arnold, Bill Jones, and Barbara Walters by last name and then by first name, keeping first and last names in two separate arrays. Show the sorted names as a table. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-7
+#| echo: false
+learnr2::question(
+  "Change the code to sort the people Bob Jones, Jane Arnold, Steve Arnold, Bill Jones, and Barbara Walters by last name and then by first name, keeping first and last names in two separate arrays. Show the sorted names as a table. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-7-answer
+#| echo: true
+first_name = np.array(["Bob", "Jane", "Steve", "Bill", "Barbara"])
+last_name = np.array(["Jones", "Arnold", "Arnold", "Jones", "Walters"])
+sorter = np.lexsort((first_name, last_name))
+pd.DataFrame({"last_name": last_name[sorter], "first_name": first_name[sorter]})
+```
+
+###
+
+A *lexicographic* sort orders by several keys in turn, and **NumPy**'s version reads its keys from last to first, so the last array passed is the main key. A *stable* sort keeps tied values in their original order, which matters when one indirect sort is applied after another.
+
+### Exercise 8
+
+Change the code to find where 9 would have to go in the sorted array 0, 1, 7, 12, 15 to keep it sorted, and where each of 0, 8, 11, and 16 would go. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-8
+#| echo: false
+learnr2::question(
+  "Change the code to find where 9 would have to go in the sorted array 0, 1, 7, 12, 15 to keep it sorted, and where each of 0, 8, 11, and 16 would go. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-8-answer
+#| echo: true
+arr = np.array([0, 1, 7, 12, 15])
+print(arr.searchsorted(9))
+arr.searchsorted([0, 8, 11, 16])
+```
+
+###
+
+This is a *binary search*, which halves the range left to check at every step, so it stays fast even in a sorted array of millions of values. The 0 goes to position 0, ahead of the equal value already there, because by default a tie goes to the left.
+
+### Exercise 9
+
+Change the code to make 1,000 whole numbers from 0 to 9,999 by rounding down uniform draws, with seed 12345. Label each with its bucket among the edges 0, 100, 1,000, 5,000, and 10,000, and show each bucket's count, minimum, maximum, and mean. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-9
+#| echo: false
+learnr2::question(
+  "Change the code to make 1,000 whole numbers from 0 to 9,999 by rounding down uniform draws, with seed 12345. Label each with its bucket among the edges 0, 100, 1,000, 5,000, and 10,000, and show each bucket's count, minimum, maximum, and mean. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-9-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+data = np.floor(rng.uniform(0, 10_000, size=1_000))
+bins = np.array([0, 100, 1_000, 5_000, 10_000])
+labels = bins.searchsorted(data)
+pd.Series(data).groupby(labels).agg(["count", "min", "max", "mean"])
+```
+
+###
+
+The counts, 10, 84, 432, and 474, track the buckets' widths, as uniform draws should. None of the 1,000 values landed exactly on an edge, so the table cannot show which bucket an edge itself belongs to.
+
+### Exercise 10
+
+Change the code to show which bucket labels the edge values 0, 100, 1,000, and 5,000 would get, first with ties going left and then with ties going right. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-10
+#| echo: false
+learnr2::question(
+  "Change the code to show which bucket labels the edge values 0, 100, 1,000, and 5,000 would get, first with ties going left and then with ties going right. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-10-answer
+#| echo: true
+bins = np.array([0, 100, 1_000, 5_000, 10_000])
+edges = [0, 100, 1_000, 5_000]
+pd.DataFrame({
+    "value": edges,
+    "ties_left": bins.searchsorted(edges),
+    "ties_right": bins.searchsorted(edges, side="right"),
+})
+```
+
+###
+
+By default, a value of exactly 100 gets label 1, along with the values below it, and a value of exactly 0 gets label 0, which is no bucket at all. The appendix describes label 1 as running from 0 up to but not including 100, which holds only when ties go right.
+
+### Exercise 11
+
+Change the code to make two 100 by 10,000 arrays of ones, one in C order and one in Fortran order. Show whether each is contiguous in either order, and the same for the first 50 rows and the first 50 columns of the C-order one. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-11
+#| echo: false
+learnr2::question(
+  "Change the code to make two 100 by 10,000 arrays of ones, one in C order and one in Fortran order. Show whether each is contiguous in either order, and the same for the first 50 rows and the first 50 columns of the C-order one. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-11-answer
+#| echo: true
+arr_c = np.ones((100, 10_000), order="C")
+arr_f = np.ones((100, 10_000), order="F")
+arrays = {"arr_c": arr_c, "arr_f": arr_f, "arr_c[:50]": arr_c[:50], "arr_c[:, :50]": arr_c[:, :50]}
+pd.DataFrame({
+    "c_contiguous": [a.flags.c_contiguous for a in arrays.values()],
+    "f_contiguous": [a.flags.f_contiguous for a in arrays.values()],
+}, index=arrays.keys())
+```
+
+###
+
+An array is *contiguous* when its values fill one unbroken block of memory in C or Fortran order. The first 50 rows are still one block, but the first 50 columns take a short piece of every row, so that view has gaps.
+
+### Exercise 12
+
+Change the code to time summing 250,000 ones spaced 1, 2, 4, 8, and 16 elements apart in a larger array. Show each gap in bytes, the time per value in nanoseconds, and how many times slower than contiguous it is. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-12
+#| echo: false
+learnr2::question(
+  "Change the code to time summing 250,000 ones spaced 1, 2, 4, 8, and 16 elements apart in a larger array. Show each gap in bytes, the time per value in nanoseconds, and how many times slower than contiguous it is. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-12-answer
+#| echo: true
+n = 250_000
+base = np.ones(n * 16)
+steps = [1, 2, 4, 8, 16]
+seconds = np.array([
+    min(timeit.repeat(base[::step][:n].sum, number=20, repeat=5)) / 20
+    for step in steps
+])
+pd.DataFrame({
+    "gap_bytes": [step * base.itemsize for step in steps],
+    "ns_per_value": (seconds / n * 1e9).round(2),
+    "times_slower": (seconds / seconds[0]).round(1),
+})
+```
+
+###
+
+Every sum adds the same 250,000 ones, yet values 128 bytes apart take many times as long each as values side by side. Timings depend on the computer and shift a little from run to run, so your numbers will differ from ours, and the ratios are what to compare.
+
+### Exercise 13
+
+Change the code to plot the time per value against the gap between values. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-13
+#| echo: false
+learnr2::question(
+  "Change the code to plot the time per value against the gap between values. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-13-answer
+#| echo: true
+#| fig-alt: "Line plot of the time per value of summing 250,000 values against the gap between them, from 8 to 128 bytes. The time rises as the gap grows, most steeply at the widest gaps."
+n = 250_000
+base = np.ones(n * 16)
+steps = [1, 2, 4, 8, 16]
+seconds = np.array([
+    min(timeit.repeat(base[::step][:n].sum, number=20, repeat=5)) / 20
+    for step in steps
+])
+gaps = [step * base.itemsize for step in steps]
+
+fig, ax = plt.subplots()
+ax.plot(gaps, seconds / n * 1e9, marker="o")
+ax.set_xlabel("gap_bytes")
+ax.set_ylabel("ns_per_value")
+plt.show()
+```
+
+###
+
+The time per value rises with the gap, and on a straight axis the small gaps crowd together at the left. Memory reaches the processor in fixed chunks, often 64 bytes long, so widely spaced values each cost a whole chunk, while side-by-side values also let **NumPy** use its fastest code.
+
+### Exercise 14
+
+Put the gap on a log scale. Finish the plot with a title, a subtitle stating how much slower the widest gap was, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-14
+#| echo: false
+learnr2::question(
+  "Put the gap on a log scale. Finish the plot with a title, a subtitle stating how much slower the widest gap was, axis labels with units, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: broadcasting-ufuncs-and-sorting-14-answer
+#| echo: true
+#| fig-alt: "Line plot of the time per value of summing 250,000 values against the gap between them, on a log scale from 8 to 128 bytes. The time per value grows with each doubling of the gap, and values 128 bytes apart take many times as long each as contiguous values."
+n = 250_000
+base = np.ones(n * 16)
+steps = [1, 2, 4, 8, 16]
+seconds = np.array([
+    min(timeit.repeat(base[::step][:n].sum, number=20, repeat=5)) / 20
+    for step in steps
+])
+gaps = [step * base.itemsize for step in steps]
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(gaps, seconds / n * 1e9, marker="o")
+ax.set_xscale("log", base=2)
+ax.set_xticks(gaps)
+ax.xaxis.set_major_formatter("{x:.0f}")
+fig.suptitle("Time to Sum Values Spread Out in Memory", fontweight="bold")
+ax.set_title(f"Values {gaps[-1]} bytes apart took about {seconds[-1] / seconds[0]:.0f} times as long each as contiguous values", fontsize=10)
+ax.set_xlabel("Gap between values (bytes, log scale)")
+ax.set_ylabel("Time per value")
+ax.yaxis.set_major_formatter("{x:.1f} ns")
+ax.set_ylim(bottom=0)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: timings of 250,000 ones on this computer, after Python for Data Analysis, 3rd edition, appendix A", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+On a log scale each doubling of the gap gets the same width, so the rise at every step is visible. The subtitle's ratio comes from your own timings, so it will not match ours exactly, but widely spaced values are slower to sum on any modern computer.
+
+### Exercise 15
+
+Describe what this graphic shows.
+
+```{r}
+#| label: broadcasting-ufuncs-and-sorting-15
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the time per value of summing 250,000 ones against the gap between the values in memory, from 8 to 128 bytes. The time per value rises as the gap grows, so values 128 bytes apart take many times as long each as values that sit side by side.
+
+###
+
+The appendix's advice for fast **NumPy** code is to replace Python loops with array operations, broadcast instead of copying, slice views instead of making copies, and use ufuncs and their methods. When that is still too slow, a compiler such as **[Numba](https://numba.readthedocs.io/)** or Cython turns Python-like loops into machine code that can beat **NumPy** itself.
+
+## Summary
+
+This tutorial covered [Appendix A: Advanced NumPy](https://wesmckinney.com/book/advanced-numpy.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You looked inside the **NumPy** array, at how its values are laid out in memory, and used that knowledge to reshape, combine, broadcast, sort, and time arrays, with **pandas** for small tables and **Matplotlib** for plots.
+
+For more, read the **NumPy** user guide's pages on [broadcasting](https://numpy.org/doc/stable/user/basics.broadcasting.html) and on [copies and views](https://numpy.org/doc/stable/user/basics.copies.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `advanced-numpy` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your advanced-numpy repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/advanced-numpy/blob/main/work.qmd
+```
+
+###
+
+The second plot in your `work.qmd` was drawn from timings taken during the render, so it changes a little every time you render. A finding stated as a ratio, such as many times slower, survives that, while an exact time would not.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/advanced-numpy/work.html
+```
+
+###
+
+Your page shows two findings about memory, that the same values can sit in rows or in columns and that values spread far apart are slow to sum. Both come from the strides an array keeps beside its data.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "advanced-numpy")
+```

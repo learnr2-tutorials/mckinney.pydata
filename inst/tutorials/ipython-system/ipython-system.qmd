@@ -1,0 +1,1067 @@
+---
+title: "More on the IPython System"
+subtitle: "Magic commands, shell access, command history, and timing and profiling code, in a notebook-rendered Quarto document."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 19
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+dir.create("data", showWarnings = FALSE)
+file.copy(system.file("tutorials", "preliminaries", "data", "macrodata.csv", package = "mckinney.pydata"), "data")
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import os
+import re
+import cProfile
+import pstats
+import timeit
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Appendix B: More on the IPython System](https://wesmckinney.com/book/ipython.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will use the magic commands, shell access, and command history of **[IPython](https://ipython.readthedocs.io/)** in a Quarto document rendered with **[Jupyter](https://docs.jupyter.org/)**, then time and profile code, with **[NumPy](https://numpy.org/doc/stable/)**, **[pandas](https://pandas.pydata.org/docs/)**, and **[Matplotlib](https://matplotlib.org/stable/)** for the analysis and plots. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `ipython-system`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"More on the IPython System"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named ipython-system. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"More on the IPython System\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+Chapter 2 introduced the IPython shell and Jupyter notebooks, and this appendix digs into the features they share. Everything here works both in the interactive shell and in a notebook, with a few exceptions noted along the way.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `os`, `re`, `cProfile`, `pstats`, `timeit`, `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports os, re, cProfile, pstats, timeit, numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import os
+import re
+import cProfile
+import pstats
+import timeit
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+Quarto renders a document whose chunks are all Python with Jupyter, which runs each chunk in an IPython kernel, so the IPython-only commands in this tutorial work in your `work.qmd`. Our answers on this page are run another way, so for those commands we show your chunk's code and what your rendered page should show.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `ipython-system` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the ipython-system repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ipython-system $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The appendix itself has no dataset, but its example of a shell alias lists the book's `examples` folder, which holds `macrodata.csv`. That file, quarterly US economic data, is what your script will analyze.
+
+## Magics, history, and the shell
+
+IPython adds its own commands on top of Python, for running scripts, reaching the operating system's shell, and recalling past input. This section runs a script that summarizes US unemployment by decade, explores the session it leaves behind, and ends by plotting the script's results.
+
+### Exercise 1
+
+Download `macrodata.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/macrodata.csv` and save it as `data/macrodata.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-1
+#| echo: false
+learnr2::question(
+  "Download macrodata.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/macrodata.csv and save it as data/macrodata.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ipython-system $ ls data
+macrodata.csv
+```
+
+###
+
+`macrodata.csv` has one row per quarter from the first quarter of 1959 to the third quarter of 2009, with columns such as real GDP, inflation, and the unemployment rate, `unemp`. The Preliminaries tutorial explored it first.
+
+### Exercise 2
+
+Create a file, `data_script.py`, at the top level of your repo. It should read `data/macrodata.csv` into `macro`, add a `decade` column, and make `by_decade`, a table of each decade's number of quarters and mean unemployment rate.
+
+In the R Terminal, run `show_file("data_script.py")`. CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-2
+#| echo: false
+learnr2::question(
+  "Create a file, data_script.py, at the top level of your repo. It should read data/macrodata.csv into macro, add a decade column, and make by_decade, a table of each decade's number of quarters and mean unemployment rate. In the R Terminal, run show_file(\"data_script.py\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import pandas as pd
+
+macro = pd.read_csv("data/macrodata.csv")
+macro["decade"] = macro["year"] // 10 * 10
+by_decade = macro.groupby("decade").agg(
+    quarters=("unemp", "size"),
+    mean_unemp=("unemp", "mean"),
+)
+```
+
+###
+
+The script does its work at the top level, not inside a `main()` function. The appendix recommends this for code you run interactively, because names created inside a function vanish when it returns, while top-level names stay available for you to explore.
+
+### Exercise 3
+
+Add a chunk to `work.qmd` that runs `data_script.py` inside the notebook's own session, using an IPython magic command, and then shows `by_decade`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-3
+#| echo: false
+learnr2::question(
+  "Add a chunk to work.qmd that runs data_script.py inside the notebook's own session, using an IPython magic command, and then shows by_decade. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+%run data_script.py
+by_decade
+```
+
+```{python}
+#| label: magics-history-and-the-shell-3-answer
+#| echo: false
+macro = pd.read_csv("data/macrodata.csv")
+macro["decade"] = macro["year"] // 10 * 10
+by_decade = macro.groupby("decade").agg(
+    quarters=("unemp", "size"),
+    mean_unemp=("unemp", "mean"),
+)
+by_decade
+```
+
+###
+
+A *magic command* is a command, starting with a percent sign, that IPython understands but plain Python does not. `%run` runs a file in a fresh, empty namespace, just as `python data_script.py` would, and then leaves every name the file created in your session.
+
+### Exercise 4
+
+Change the chunk to run the script and then list every variable now defined in the session, with another magic command. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-4
+#| echo: false
+learnr2::question(
+  "Change the chunk to run the script and then list every variable now defined in the session, with another magic command. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+%run data_script.py
+%who
+```
+
+```{.output}
+by_decade	 cProfile	 macro	 np	 os	 pd	 plt	 pstats	 re
+timeit
+```
+
+###
+
+The list holds the eight modules from your import chunk plus `macro` and `by_decade`, which `%run` brought over from the script. IPython's history can keep large objects in memory even after you delete their names, and the appendix suggests `%xdel` or `%reset` to free them.
+
+### Exercise 5
+
+In your own words, what is a magic command?
+
+```{r}
+#| label: magics-history-and-the-shell-5
+#| echo: false
+learnr2::question(
+  "In your own words, what is a magic command?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A magic command is a special command that IPython understands but plain Python does not, written with a percent sign in front. It handles a common task, such as running a script, listing variables, or timing code, in a single short line.
+
+###
+
+Every magic has its own help, shown by adding a question mark after its name, and `%quickref` or `%magic` lists them all. A magic usually works without its percent sign too, a feature called *automagic*, as long as no variable has the same name.
+
+### Exercise 6
+
+Change the chunk to store the path of the current working directory, using a magic command, and show just its last part. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-6
+#| echo: false
+learnr2::question(
+  "Change the chunk to store the path of the current working directory, using a magic command, and show just its last part. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+here = %pwd
+os.path.basename(here)
+```
+
+```{.output}
+'ipython-system'
+```
+
+###
+
+Some magics act like functions and return a value that you can assign to a name, as `%pwd` returns the working directory as a string. Quarto runs the document from its own folder, which is why the data path `data/macrodata.csv` works.
+
+### Exercise 7
+
+Change the chunk to run Git's one-line commit log as a shell command and store its lines in a Python variable. Show the variable's type, the number of commits, and the lines themselves. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-7
+#| echo: false
+learnr2::question(
+  "Change the chunk to run Git's one-line commit log as a shell command and store its lines in a Python variable. Show the variable's type, the number of commits, and the lines themselves. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+commits = !git log --oneline
+print(type(commits).__name__)
+print(len(commits))
+commits
+```
+
+```{.output}
+SList
+1
+['a17f3b9 Initial setup with work.qmd and .gitignore']
+```
+
+###
+
+A line that opens with an exclamation mark, known as a *bang*, hands the rest of the line to the system shell, and assigning it captures the output as a list of lines. IPython can also put a Python value into a shell command, so after setting `n` to 2, the command `!git log --oneline -$n` shows the last two commits.
+
+### Exercise 8
+
+In the bash Terminal, start the IPython shell by running `ipython`. Enter the string `'input1'`, then the string `'input2'`, then two underscores, then `_i2`, and then show the session's input history with line numbers. Leave with `exit`.
+
+CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-8
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, start the IPython shell by running ipython. Enter the string 'input1', then the string 'input2', then two underscores, then _i2, and then show the session's input history with line numbers. Leave with exit. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ipython-system $ ipython
+In [1]: 'input1'
+Out[1]: 'input1'
+
+In [2]: 'input2'
+Out[2]: 'input2'
+
+In [3]: __
+Out[3]: 'input1'
+
+In [4]: _i2
+Out[4]: "'input2'"
+
+In [5]: %hist -n
+   1: 'input1'
+   2: 'input2'
+   3: __
+   4: _i2
+   5: %hist -n
+
+In [6]: exit
+```
+
+###
+
+IPython keeps the last output in `_`, the one before it in `__`, and every input and output by line number, as `_i2` holds the text typed at line 2. It also saves your commands in a small database on disk, so in a later session the up arrow, or Ctrl-R followed by a few letters, finds an old command again.
+
+### Exercise 9
+
+Change the chunk in `work.qmd` to run the script again and draw a bar chart of mean unemployment by decade. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: magics-history-and-the-shell-9
+#| echo: false
+learnr2::question(
+  "Change the chunk in work.qmd to run the script again and draw a bar chart of mean unemployment by decade. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+%run data_script.py
+by_decade["mean_unemp"].plot.bar()
+plt.show()
+```
+
+```{python}
+#| label: magics-history-and-the-shell-9-answer
+#| echo: false
+#| fig-alt: "Bar chart of mean US unemployment rate by decade, from the 1950s to the 2000s. The 1980s bar is tallest, at about 7.3, and the 1960s bar is shortest, at about 4.8."
+macro = pd.read_csv("data/macrodata.csv")
+macro["decade"] = macro["year"] // 10 * 10
+by_decade = macro.groupby("decade").agg(
+    quarters=("unemp", "size"),
+    mean_unemp=("unemp", "mean"),
+)
+by_decade["mean_unemp"].plot.bar()
+plt.show()
+```
+
+###
+
+The 1980s bar is tallest, at 7.28 percent, and the 1960s bar is shortest, at 4.78. The bars do not rest on the same amount of data, though, because the 1950s has only 4 quarters, all from 1959, and the 2000s has 39.
+
+### Exercise 10
+
+Finish the plot. Label each bar with its number of quarters, and add a title, a subtitle stating the main finding, a percent axis, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: magics-history-and-the-shell-10
+#| echo: false
+learnr2::question(
+  "Finish the plot. Label each bar with its number of quarters, and add a title, a subtitle stating the main finding, a percent axis, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+%run data_script.py
+fig, ax = plt.subplots(figsize=(7, 4.5))
+bars = ax.bar(by_decade.index.astype(str) + "s", by_decade["mean_unemp"])
+ax.bar_label(bars, labels=[f"{q} quarters" for q in by_decade["quarters"]], fontsize=8)
+fig.suptitle("Mean US Unemployment Rate by Decade, 1959 to 2009", fontweight="bold")
+ax.set_title("Unemployment averaged highest in the 1980s, but the 1950s bar covers only 1959", fontsize=10)
+ax.set_xlabel("Decade")
+ax.set_ylabel("Mean unemployment rate")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1959 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+```{python}
+#| label: magics-history-and-the-shell-10-answer
+#| echo: false
+#| fig-alt: "Bar chart of mean US unemployment rate by decade, labeled with each decade's number of quarters. Unemployment averaged highest in the 1980s, at about 7.3 percent over 40 quarters, while the 1950s bar covers only 4 quarters and the 2000s bar 39."
+macro = pd.read_csv("data/macrodata.csv")
+macro["decade"] = macro["year"] // 10 * 10
+by_decade = macro.groupby("decade").agg(
+    quarters=("unemp", "size"),
+    mean_unemp=("unemp", "mean"),
+)
+fig, ax = plt.subplots(figsize=(7, 4.5))
+bars = ax.bar(by_decade.index.astype(str) + "s", by_decade["mean_unemp"])
+ax.bar_label(bars, labels=[f"{q} quarters" for q in by_decade["quarters"]], fontsize=8)
+fig.suptitle("Mean US Unemployment Rate by Decade, 1959 to 2009", fontweight="bold")
+ax.set_title("Unemployment averaged highest in the 1980s, but the 1950s bar covers only 1959", fontsize=10)
+ax.set_xlabel("Decade")
+ax.set_ylabel("Mean unemployment rate")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1959 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Labeling each bar with its quarters warns a reader that the 1950s average is one year, not ten. Because the chunk reruns the script on every render, a fix to `data_script.py` shows up in the plot the next time you render.
+
+### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: magics-history-and-the-shell-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the mean US unemployment rate for each decade from the 1950s to the 2000s, with each bar labeled by its number of quarters. Unemployment averaged highest in the 1980s, at about 7.3 percent, but the 1950s bar covers only the 4 quarters of 1959 and the 2000s bar 39 quarters.
+
+###
+
+Shell commands, magics, and the `%run` loop of editing a script and running it again are the core of working interactively in IPython. The appendix adds that IPython forgets aliases made during a session, while directory bookmarks made with `%bookmark` are saved between sessions.
+
+### Exercise 12
+
+Stage `work.qmd` and `data_script.py`, commit with the message below, and push to GitHub:
+
+```default
+Add unemployment by decade plot
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: magics-history-and-the-shell-12
+#| echo: false
+learnr2::question(
+  "Stage work.qmd and data_script.py, commit with the message \"Add unemployment by decade plot\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ipython-system $ git log --oneline -3
+c41e9f2 Add unemployment by decade plot
+a17f3b9 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Python runs a module's code only on its first import, so if `data_script.py` imported a module you were editing, running the script again would still use the old version. The standard library's `importlib.reload()` loads a fresh copy, which spares you from restarting the session.
+
+## Timing and profiling
+
+Correct code comes first, and fast code second. This section times two ways of filtering a long list of strings, profiles a function to see where its time goes, and ends by plotting how four ways of doing the same job compare.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Make a list of foo, foobar, baz, qux, python, and Guido Van Rossum, repeated 100,000 times. Keep the strings starting with foo, by testing the prefix and by comparing the first three characters, and check that the results match. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Make a list of foo, foobar, baz, qux, python, and Guido Van Rossum, repeated 100,000 times. Keep the strings starting with foo, by testing the prefix and by comparing the first three characters, and check that the results match. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-1-answer
+#| echo: true
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+method1 = [x for x in strings if x.startswith("foo")]
+method2 = [x for x in strings if x[:3] == "foo"]
+print(len(strings), len(method1))
+method1 == method2
+```
+
+###
+
+Both methods keep the same 200,000 of the 600,000 strings, so the only question left is speed. For correctness, IPython's `%debug`, typed right after an error, opens a debugger at the line that failed, where you can inspect every variable.
+
+### Exercise 2
+
+Change the chunk to time each of the two filters once, with IPython's magic for timing a single run. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-2
+#| echo: false
+learnr2::question(
+  "Change the chunk to time each of the two filters once, with IPython's magic for timing a single run. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+%time method1 = [x for x in strings if x.startswith("foo")]
+%time method2 = [x for x in strings if x[:3] == "foo"]
+```
+
+```{.output}
+CPU times: user … ms, sys: … μs, total: … ms
+Wall time: … ms
+CPU times: user … ms, sys: … μs, total: … ms
+Wall time: … ms
+```
+
+###
+
+Wall time, what a clock on the wall would show, is the number that matters, while CPU time counts only the processor's work for this program. Each filter finishes in a small fraction of a second, but a single run is a rough measure, and rendering again gives somewhat different times.
+
+### Exercise 3
+
+Change the chunk to time each filter with IPython's magic that runs a statement many times and reports the average. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-3
+#| echo: false
+learnr2::question(
+  "Change the chunk to time each filter with IPython's magic that runs a statement many times and reports the average. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+%timeit [x for x in strings if x.startswith("foo")]
+%timeit [x for x in strings if x[:3] == "foo"]
+```
+
+```{.output}
+… ms ± … μs per loop (mean ± std. dev. of 7 runs, … loops each)
+… ms ± … μs per loop (mean ± std. dev. of 7 runs, … loops each)
+```
+
+###
+
+`%timeit` picks how many loops to run so that the total takes a moment, then reports the mean and spread over 7 rounds. In our runs slicing was clearly faster than the prefix test, though by less than the book found with an older Python, so two lines that look equally simple need not cost the same.
+
+### Exercise 4
+
+Change the code to make the same comparison with Python's `timeit` module, which works outside IPython too. Show each filter's best time over seven runs, in milliseconds. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-4
+#| echo: false
+learnr2::question(
+  "Change the code to make the same comparison with Python's timeit module, which works outside IPython too. Show each filter's best time over seven runs, in milliseconds. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-4-answer
+#| echo: true
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+best_seconds = pd.Series({
+    "startswith": min(timeit.repeat(lambda: [x for x in strings if x.startswith("foo")], number=1, repeat=7)),
+    "slice": min(timeit.repeat(lambda: [x for x in strings if x[:3] == "foo"], number=1, repeat=7)),
+})
+(best_seconds * 1000).round(1)
+```
+
+###
+
+`%timeit` is built on this module, which runs in any Python program, including a document rendered without IPython. The best of several runs is a fair estimate, because other programs on the computer can slow a run down but never speed it up.
+
+### Exercise 5
+
+Change the code to time a single prefix test on the string foobar, both ways, as the best of five rounds of a million tests each. Show the time per test in nanoseconds. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-5
+#| echo: false
+learnr2::question(
+  "Change the code to time a single prefix test on the string foobar, both ways, as the best of five rounds of a million tests each. Show the time per test in nanoseconds. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-5-answer
+#| echo: true
+names = {"x": "foobar", "y": "foo"}
+pd.Series({
+    stmt: min(timeit.repeat(stmt, globals=names, number=1_000_000, repeat=5)) * 1000
+    for stmt in ["x.startswith(y)", "x[:3] == y"]
+}).round(1)
+```
+
+###
+
+Each test takes some tens of nanoseconds, billionths of a second, and in our runs slicing was quicker here too. Tiny times add up, and the appendix's arithmetic shows how, since running a 20-microsecond function a million times costs 15 seconds more than running a 5-microsecond one.
+
+### Exercise 6
+
+Change the chunk to define the appendix's `run_experiment()`, which finds the largest absolute eigenvalue of each of 100 random 100 by 100 matrices, with seed 12345. Profile one call with IPython's profiling magic and print the seven entries with the most cumulative time. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-6
+#| echo: false
+learnr2::question(
+  "Change the chunk to define the appendix's run_experiment(), which finds the largest absolute eigenvalue of each of 100 random 100 by 100 matrices, with seed 12345. Profile one call with IPython's profiling magic and print the seven entries with the most cumulative time. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+from numpy.linalg import eigvals
+
+def run_experiment(niter=100):
+    K = 100
+    rng = np.random.default_rng(seed=12345)
+    results = []
+    for _ in range(niter):
+        mat = rng.standard_normal((K, K))
+        results.append(np.abs(eigvals(mat)).max())
+    return results
+
+stats = %prun -r -q run_experiment()
+stats.sort_stats("cumulative").print_stats(7);
+```
+
+```{.output}
+         … function calls (… primitive calls) in … seconds
+
+   Ordered by: cumulative time
+   List reduced from … to 7 due to restriction <7>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1        …        …        …        … {built-in method builtins.exec}
+        1        …        …        …        … <string>:1(<module>)
+        1        …        …        …        … ….py:3(run_experiment)
+      100        …        …        …        … _linalg.py:…(eigvals)
+   ...
+```
+
+###
+
+In a notebook, `%prun` normally sends its report to a pop-up pager that a rendered page never shows, so this answer keeps the profile as an object and prints it. A *profiler* records how much time a program spends in each function, and here `eigvals()`, called 100 times, takes nearly all of it.
+
+### Exercise 7
+
+Change the code to profile one call of `run_experiment()` with Python's `cProfile` module instead. Show a table of the five functions with the most cumulative time, with their numbers of calls and their share of the total. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: timing-and-profiling-7
+#| echo: false
+learnr2::question(
+  "Change the code to profile one call of run_experiment() with Python's cProfile module instead. Show a table of the five functions with the most cumulative time, with their numbers of calls and their share of the total. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-7-answer
+#| echo: true
+from numpy.linalg import eigvals
+
+def run_experiment(niter=100):
+    K = 100
+    rng = np.random.default_rng(seed=12345)
+    results = []
+    for _ in range(niter):
+        mat = rng.standard_normal((K, K))
+        results.append(np.abs(eigvals(mat)).max())
+    return results
+
+profiler = cProfile.Profile()
+profiler.enable()
+run_experiment()
+profiler.disable()
+
+(
+    pd.DataFrame([
+        {"function": name, "calls": calls, "cumtime": cumtime}
+        for (_, _, name), (_, calls, _, cumtime, _) in pstats.Stats(profiler).stats.items()
+    ])
+    .sort_values("cumtime", ascending=False)
+    .head(5)
+    .assign(share=lambda d: (d["cumtime"] / d["cumtime"].max() * 100).round(1))
+    .drop(columns="cumtime")
+    .reset_index(drop=True)
+)
+```
+
+###
+
+A function's cumulative time includes the time spent in every function it calls, so `run_experiment()` has 100 percent and `eigvals()` nearly all of that. To see which line inside a function is slow, the appendix turns to the **[line_profiler](https://github.com/pyutils/line_profiler)** package and its `%lprun` magic.
+
+### Exercise 8
+
+Change the code to time four ways of keeping the strings that start with foo: the prefix test, slicing, a regular expression, and a test on a **NumPy** array. Draw a bar chart of each one's best time per string, in nanoseconds. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: timing-and-profiling-8
+#| echo: false
+learnr2::question(
+  "Change the code to time four ways of keeping the strings that start with foo: the prefix test, slicing, a regular expression, and a test on a NumPy array. Draw a bar chart of each one's best time per string, in nanoseconds. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-8-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of the best time per string, in nanoseconds, for four ways of keeping the strings that start with foo. The NumPy array test has the shortest bar and the regular expression the longest."
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+array = np.array(strings)
+pattern = re.compile("foo")
+filters = {
+    "startswith": lambda: [x for x in strings if x.startswith("foo")],
+    "slice": lambda: [x for x in strings if x[:3] == "foo"],
+    "regex": lambda: [x for x in strings if pattern.match(x)],
+    "numpy": lambda: array[np.strings.startswith(array, "foo")],
+}
+ns_per_string = pd.Series({
+    name: min(timeit.repeat(f, number=1, repeat=5)) / len(strings) * 1e9
+    for name, f in filters.items()
+})
+
+ns_per_string.plot.barh()
+plt.show()
+```
+
+###
+
+The **NumPy** bar is the shortest, because its test runs in compiled code over the whole array at once, while the other three loop over the list in Python. The regular expression is the slowest, since a general pattern matcher does more work than a fixed test of three characters.
+
+### Exercise 9
+
+Finish the plot. Sort the bars, give them readable labels, and add a title, a subtitle stating the main finding, an axis label with units, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: timing-and-profiling-9
+#| echo: false
+learnr2::question(
+  "Finish the plot. Sort the bars, give them readable labels, and add a title, a subtitle stating the main finding, an axis label with units, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: timing-and-profiling-9-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of the best time per string, in nanoseconds, for four ways of keeping the strings that start with foo, sorted from slowest to fastest. A regular expression is slowest, the startswith loop and slicing loop are in between, and the vectorized NumPy test is fastest by a wide margin."
+strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 100_000
+array = np.array(strings)
+pattern = re.compile("foo")
+filters = {
+    "Regular expression": lambda: [x for x in strings if pattern.match(x)],
+    "startswith()": lambda: [x for x in strings if x.startswith("foo")],
+    "Slice x[:3]": lambda: [x for x in strings if x[:3] == "foo"],
+    "NumPy array": lambda: array[np.strings.startswith(array, "foo")],
+}
+ns_per_string = pd.Series({
+    name: min(timeit.repeat(f, number=1, repeat=5)) / len(strings) * 1e9
+    for name, f in filters.items()
+}).sort_values()
+speedup = ns_per_string["startswith()"] / ns_per_string["NumPy array"]
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.barh(ns_per_string.index, ns_per_string)
+fig.suptitle("Time to Test Whether a String Starts With foo", fontweight="bold")
+ax.set_title(f"The NumPy array test was about {speedup:.0f} times as fast per string as startswith()", fontsize=10)
+ax.set_xlabel("Best time per string")
+ax.xaxis.set_major_formatter("{x:.0f} ns")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="x", alpha=0.3)
+fig.text(0.01, 0.01, "Source: 600,000 strings from Python for Data Analysis, 3rd edition, appendix B, timed on this computer", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The ratio in the subtitle comes from timings made during your render, so it will differ from ours and shift a little each time. The chart also leaves out building the **NumPy** array from the list, which in our runs took about as long as one loop, so the vectorized test pays off when the array is reused.
+
+### Exercise 10
+
+Describe what this graphic shows.
+
+```{r}
+#| label: timing-and-profiling-10
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the best time per string, in nanoseconds, for four ways of keeping the strings that start with foo. The vectorized **NumPy** test is fastest by a wide margin, the two Python loops come next, and the regular expression is slowest.
+
+###
+
+The appendix's advice for code you develop in IPython is to keep its results at the top level where you can inspect them, prefer flat code to deeply nested code, and not fear a few longer files over many tiny ones. Its point about speed is that the libraries you use have performance quirks worth learning, because milliseconds add up in a large analysis.
+
+## Summary
+
+This tutorial covered [Appendix B: More on the IPython System](https://wesmckinney.com/book/ipython.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You used the magic commands, shell access, and command history of **IPython** in a Quarto document rendered with **Jupyter**, then timed and profiled code, with **NumPy**, **pandas**, and **Matplotlib** for the analysis and plots.
+
+For more, read the **IPython** documentation's page on [built-in magic commands](https://ipython.readthedocs.io/en/stable/interactive/magics.html), and the Python documentation for the [`timeit`](https://docs.python.org/3/library/timeit.html) and [`cProfile`](https://docs.python.org/3/library/profile.html) modules.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `ipython-system` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your ipython-system repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/ipython-system/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` mixes plain Python with IPython-only lines, so it renders only through an IPython kernel, which Jupyter provides. Code meant to run anywhere, such as a script or a package, uses the `timeit` and `cProfile` modules directly instead.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/ipython-system/work.html
+```
+
+###
+
+Much of IPython's look and behavior, from its colors to the commands it runs at startup, can be changed in a configuration file, and separate *profiles* keep separate settings for different projects. The appendix closes by encouraging you to keep exploring the IPython and Jupyter tools, since they exist to make this kind of work easier.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "ipython-system")
+```
