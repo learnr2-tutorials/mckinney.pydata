@@ -1,0 +1,41 @@
+Package: mckinney.pydata
+Title: Tutorials for Python for Data Analysis
+Version: 0.0.0.9000
+Authors@R:
+    c(
+    person(given = "David",
+           family = "Kane",
+           role = c("aut", "cre", "cph"),
+           email = "dave.kane@gmail.com",
+           comment = c(ORCID = "0000-0002-6660-3934")))
+Description: Collection of tutorials, one per chapter or chapter section,
+    accompanying 'Python for Data Analysis' (3rd edition) by Wes McKinney.
+    Students work through Python language basics, NumPy arrays, pandas data
+    loading, cleaning, wrangling, aggregation, and time series, plotting
+    with Matplotlib and seaborn, modeling with statsmodels and scikit-learn,
+    and the book's worked data analysis examples, using AI to build an
+    analysis in their own Quarto document. Built with the 'learnr2' package.
+Depends: R (>= 4.1.0)
+License: MIT + file LICENSE
+Copyright: The tutorials restate 'Python for Data Analysis' in their own
+    words and copy none of its text or figures. Code and data from the
+    book's repository are under the MIT license. See inst/COPYRIGHTS.
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+BugReports: https://github.com/learnr2-tutorials/mckinney.pydata/issues
+URL: https://learnr2-tutorials.github.io/mckinney.pydata/, https://github.com/learnr2-tutorials/mckinney.pydata
+Imports:
+    learnr2
+Suggests:
+    knitr,
+    quarto,
+    reticulate,
+    rmarkdown,
+    testthat
+SystemRequirements: Quarto command line tool
+    (https://github.com/quarto-dev/quarto-cli); Python (>= 3.12) with numpy
+    (>= 2.5), pandas (>= 3.1), matplotlib (>= 3.11), and jupyter. Later
+    tutorials add seaborn, scipy, statsmodels, patsy, scikit-learn,
+    pyarrow, lxml, beautifulsoup4, html5lib, openpyxl, and numba.
+Config/roxygen2/version: 8.1.2

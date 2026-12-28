@@ -1,0 +1,996 @@
+---
+title: "Preliminaries"
+subtitle: "Structured data, the core Python libraries, and the book's tips and US economic data."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 1
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import sys
+import numpy as np
+import pandas as pd
+import matplotlib
+import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter, StrMethodFormatter
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 1: Preliminaries](https://wesmckinney.com/book/preliminaries.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will meet the kinds of structured data the book works with and the core libraries for analyzing them, using **[pandas](https://pandas.pydata.org/docs/)**, **[NumPy](https://numpy.org/doc/stable/)**, and **[Matplotlib](https://matplotlib.org/stable/)** on the book's restaurant tips and US economic data. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `preliminaries`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Preliminaries"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named preliminaries. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Preliminaries\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The book is about the practical side of working with data in Python, such as loading, cleaning, and reshaping it, rather than statistical method. It leaves methods to more specialized books, so think of it as the groundwork for them.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+The short names `np`, `pd`, and `plt` are community conventions that the book uses everywhere, so `np.arange` always means the function from **NumPy**. Importing every name from a large package at once, with a star import, is avoided because it hides where each name came from.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `preliminaries` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the preliminaries repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+preliminaries $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The book keeps its datasets in a public GitHub repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), in folders named `examples` and `datasets`. This collection ships copies of the files each tutorial needs, so the download links below always work.
+
+## Structured data and the essential libraries
+
+The book works with structured data, using a handful of Python libraries. This section reads the book's restaurant tips table and puts **pandas**, **NumPy**, and **Matplotlib** to work on it in turn.
+
+### Exercise 1
+
+Download `tips.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/tips.csv` and save it as `data/tips.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-1
+#| echo: false
+learnr2::question(
+  "Download tips.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/tips.csv and save it as data/tips.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+preliminaries $ ls data
+tips.csv
+```
+
+###
+
+The **[reshape2](https://cran.r-project.org/package=reshape2)** documentation for the same data says: "One waiter recorded information about each tip he received over a period of a few months working in one restaurant." The data first appeared in a 1995 casebook of business statistics by Bryant and Smith.
+
+### Exercise 2
+
+Add a chunk that reads `data/tips.csv` into a DataFrame called `tips` and prints its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/tips.csv into a DataFrame called tips and prints its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-2-answer
+#| echo: true
+tips = pd.read_csv("data/tips.csv")
+print(tips.shape)
+tips.head()
+```
+
+###
+
+`tips` has 244 rows and 6 columns, and each row is one restaurant bill. Knowing the unit of observation tells you what every later count or average is counting or averaging.
+
+### Exercise 3
+
+Change the code to show the type of each column of `tips`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-3
+#| echo: false
+learnr2::question(
+  "Change the code to show the type of each column of tips. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-3-answer
+#| echo: true
+tips = pd.read_csv("data/tips.csv")
+tips.dtypes
+```
+
+###
+
+The book is about *structured data*, a deliberately loose label for tables, multidimensional arrays, sets of tables linked by key columns, and time series. `tips` is the first kind, a table in which each column has its own type: decimals for money, text for labels, and whole numbers for party size.
+
+### Exercise 4
+
+In your own words, what is structured data?
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is structured data?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Structured data is data arranged in a regular form that analysis tools can work with directly. The book's examples are tables whose columns can have different types, multidimensional arrays, several tables linked by key columns, and time series.
+
+###
+
+Much messier data can often be given a structure. The chapter's example is a pile of news articles, which can become a table counting how often each word appears.
+
+### Exercise 5
+
+Change the code to count the bills for each combination of day and meal time. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-5
+#| echo: false
+learnr2::question(
+  "Change the code to count the bills for each combination of day and meal time. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-5-answer
+#| echo: true
+tips = pd.read_csv("data/tips.csv")
+tips.groupby(["day", "time"]).size()
+```
+
+###
+
+Every bill falls on Thursday through Sunday, so the data say nothing about Monday to Wednesday. Thursday is almost all lunch, 61 of 62 bills, while every Saturday and Sunday bill is a dinner.
+
+### Exercise 6
+
+Change the code to add a column, `tip_pct`, holding the tip as a percentage of the total bill, and show summary statistics for that column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-6
+#| echo: false
+learnr2::question(
+  "Change the code to add a column, tip_pct, holding the tip as a percentage of the total bill, and show summary statistics for that column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-6-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"] * 100)
+)
+tips["tip_pct"].describe()
+```
+
+###
+
+The median tip is 15.48 percent of the bill, but the maximum, 71.03 percent, sits far above the 75th percentile of 19.15. Dividing one whole column by another in a single step is **NumPy**'s element-wise arithmetic, which runs underneath every **pandas** column.
+
+### Exercise 7
+
+Change the code to show the five bills with the highest tip percentages. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the five bills with the highest tip percentages. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-7-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"] * 100)
+)
+tips.nlargest(5, "tip_pct")
+```
+
+###
+
+The top tip is \$5.15 on a \$7.25 Sunday dinner, and the next is \$4.00 on a \$9.60 bill. Small bills make percentages jumpy, because a dollar or two of tip is a large share of them.
+
+### Exercise 8
+
+Change the code to show, for each day, the number of bills and the mean and median tip percentage. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-8
+#| echo: false
+learnr2::question(
+  "Change the code to show, for each day, the number of bills and the mean and median tip percentage. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-8-answer
+#| echo: true
+(
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"] * 100)
+    .groupby("day")["tip_pct"]
+    .agg(["count", "mean", "median"])
+    .round(2)
+)
+```
+
+###
+
+**pandas** combines the fast arrays of **NumPy** with the grouping and summarizing found in spreadsheets and SQL databases, and a split by day is exactly that kind of task. Friday has the highest mean, 16.99 percent, but it rests on only 19 bills.
+
+### Exercise 9
+
+Change the code to draw a scatter plot of tip against total bill. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-9
+#| echo: false
+learnr2::question(
+  "Change the code to draw a scatter plot of tip against total bill. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-9-answer
+#| echo: true
+#| fig-alt: "Scatter plot of tip against total bill for 244 restaurant bills. Tips rise with the bill, and one point near a 7 dollar bill has a tip of about 5 dollars."
+tips = pd.read_csv("data/tips.csv")
+
+fig, ax = plt.subplots()
+ax.scatter(tips["total_bill"], tips["tip"])
+ax.set_xlabel("total_bill")
+ax.set_ylabel("tip")
+plt.show()
+```
+
+###
+
+**Matplotlib**, first written by John D. Hunter, is the most widely used Python library for two-dimensional plots, and the book treats it as the safe default. Tips climb with the bill, and the lone point near a \$7 bill with a \$5 tip is the 71 percent outlier.
+
+### Exercise 10
+
+Add a straight line fitted to the points. Finish the plot with a title, a subtitle stating the main finding, axis labels in dollars, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-10
+#| echo: false
+learnr2::question(
+  "Add a straight line fitted to the points. Finish the plot with a title, a subtitle stating the main finding, axis labels in dollars, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: structured-data-and-the-essential-libraries-10-answer
+#| echo: true
+#| fig-alt: "Scatter plot of tip against total bill for 244 restaurant bills, with a fitted straight line. Each extra dollar on the bill adds about 10.5 cents to the tip."
+tips = pd.read_csv("data/tips.csv")
+slope, intercept = np.polyfit(tips["total_bill"], tips["tip"], 1)
+bills = np.linspace(tips["total_bill"].min(), tips["total_bill"].max(), 100)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.scatter(tips["total_bill"], tips["tip"], alpha=0.6)
+ax.plot(bills, intercept + slope * bills, color="black")
+fig.suptitle("Tip by Total Bill at One Restaurant", fontweight="bold")
+ax.set_title(f"Each extra dollar on the bill adds about {slope * 100:.1f} cents to the tip", fontsize=10)
+ax.set_xlabel("Total bill")
+ax.set_ylabel("Tip")
+ax.xaxis.set_major_formatter(StrMethodFormatter("${x:,.0f}"))
+ax.yaxis.set_major_formatter(StrMethodFormatter("${x:,.0f}"))
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: tips.csv from Python for Data Analysis, 3rd edition (244 bills)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The fitted line comes from **NumPy**, which received the two **pandas** columns as arrays and returned a slope of 0.105. Passing arrays from one library to another without copying them is, in the chapter's account, one of **NumPy**'s main jobs in data analysis.
+
+### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The scatter plot shows the tip against the total bill for 244 restaurant bills, with a fitted line. Tips rise with the bill, by about 10.5 cents for each extra dollar, and a few small bills carry unusually large tips.
+
+###
+
+**[statsmodels](https://www.statsmodels.org/stable/)** and **[scikit-learn](https://scikit-learn.org/stable/)**, two more libraries the chapter introduces, can fit the same line. The first focuses on statistical inference, with uncertainty estimates and p-values, and the second on prediction.
+
+### Exercise 12
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add tips analysis
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: structured-data-and-the-essential-libraries-12
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add tips analysis\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+preliminaries $ git log --oneline -3
+3f9c2a1 Add tips analysis
+b72e0d4 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+McKinney started **pandas** in 2008 at AQR Capital Management, an investment firm, because no single tool gave him labeled data that lined up automatically, built-in time series tools, and flexible handling of missing values. Its finance origins explain why its time series features run so deep.
+
+## Setup, display settings, and the book's data
+
+The chapter's second half covers installing Python, the settings behind the book's printed output, and its example data. This section checks your setup and then explores the book's quarterly US economic data.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that shows a table of the versions of Python, **NumPy**, **pandas**, and **Matplotlib** that you are using. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that shows a table of the versions of Python, NumPy, pandas, and Matplotlib that you are using. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-1-answer
+#| echo: true
+import sys
+import matplotlib
+
+pd.DataFrame({
+    "library": ["Python", "NumPy", "pandas", "Matplotlib"],
+    "version": [sys.version.split()[0], np.__version__, pd.__version__, matplotlib.__version__]
+})
+```
+
+###
+
+The book was written for Python 3.10 and later updated for **pandas** 2.0, so newer releases change a few details of its output. In **pandas** 3, for example, a text column has the type `str`, which is why `smoker` showed `str` where the book's output says `object`.
+
+### Exercise 2
+
+Download `macrodata.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/macrodata.csv` and save it as `data/macrodata.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-2
+#| echo: false
+learnr2::question(
+  "Download macrodata.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/preliminaries/data/macrodata.csv and save it as data/macrodata.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+preliminaries $ ls data
+macrodata.csv  tips.csv
+```
+
+###
+
+`macrodata.csv` holds quarterly US economic measures such as real GDP, the consumer price index, and the unemployment rate. The same table ships with **statsmodels** as one of its example datasets.
+
+### Exercise 3
+
+Replace the code with code that reads `data/macrodata.csv` into a DataFrame called `macro` and prints its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-3
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads data/macrodata.csv into a DataFrame called macro and prints its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-3-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+print(macro.shape)
+macro.head()
+```
+
+###
+
+`macro` has 203 rows and 14 columns, and each row is one quarter, starting with the first quarter of 1959. Measurements taken at regular steps through time make a time series, the last kind of structured data the chapter names.
+
+### Exercise 4
+
+Change the code to check that every year has four quarters, by showing how many years have each number of quarters. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-4
+#| echo: false
+learnr2::question(
+  "Change the code to check that every year has four quarters, by showing how many years have each number of quarters. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-4-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.groupby("year").size().value_counts()
+```
+
+###
+
+Fifty years have all four quarters, and one year, 2009, has only three, because the data stop after the third quarter of 2009. A series with no gaps is evenly spaced, which many time series tools assume.
+
+### Exercise 5
+
+Change the code to show the year, quarter, consumer price index, inflation, and real interest rate for the first five quarters. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-5
+#| echo: false
+learnr2::question(
+  "Change the code to show the year, quarter, consumer price index, inflation, and real interest rate for the first five quarters. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-5-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro[["year", "quarter", "cpi", "infl", "realint"]].head()
+```
+
+###
+
+Inflation and the real interest rate are both exactly 0.00 in the first quarter of 1959, and neither is exactly zero in any other quarter. An exact zero in a column that is otherwise never zero deserves suspicion.
+
+### Exercise 6
+
+Change the code to recompute inflation as 400 times the change in the log of the price index from the previous quarter, and show it beside the dataset's inflation column for the first five quarters. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-6
+#| echo: false
+learnr2::question(
+  "Change the code to recompute inflation as 400 times the change in the log of the price index from the previous quarter, and show it beside the dataset's inflation column for the first five quarters. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-6-answer
+#| echo: true
+(
+    pd.read_csv("data/macrodata.csv")
+    .assign(infl_check=lambda d: (np.log(d["cpi"]).diff() * 400).round(2))
+    [["year", "quarter", "cpi", "infl", "infl_check"]]
+    .head()
+)
+```
+
+###
+
+The recomputed values match from the second quarter on, so `infl` is each quarter's price change stated at an annual rate. The first quarter has no earlier quarter to compare with, so its 0.00 is a placeholder, not a measurement.
+
+### Exercise 7
+
+Change the code to show summary statistics for unemployment and inflation, leaving out the placeholder first quarter. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-7
+#| echo: false
+learnr2::question(
+  "Change the code to show summary statistics for unemployment and inflation, leaving out the placeholder first quarter. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-7-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.iloc[1:][["unemp", "infl"]].describe().round(2)
+```
+
+###
+
+Inflation runs from -8.79 to 14.62 percent, a much wider range than unemployment's 3.4 to 10.7. A single quarter's price change, scaled up to a yearly rate, is noisy.
+
+### Exercise 8
+
+Change the code to make a **NumPy** array of the quarter-to-quarter percent change in real GDP, and print its first eight values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-8
+#| echo: false
+learnr2::question(
+  "Change the code to make a NumPy array of the quarter-to-quarter percent change in real GDP, and print its first eight values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-8-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+gdp = macro["realgdp"].to_numpy()
+growth = np.diff(gdp) / gdp[:-1] * 100
+growth[:8]
+```
+
+###
+
+**NumPy** prints eight decimal places by default, far more than a growth rate needs. Real GDP grew 2.53 percent in the second quarter of 1959 and shrank slightly in the third.
+
+### Exercise 9
+
+Set **NumPy** to print four decimal places and no scientific notation, as the book does, and print the same eight values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-9
+#| echo: false
+learnr2::question(
+  "Set NumPy to print four decimal places and no scientific notation, as the book does, and print the same eight values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-9-answer
+#| echo: true
+np.set_printoptions(precision=4, suppress=True)
+macro = pd.read_csv("data/macrodata.csv")
+gdp = macro["realgdp"].to_numpy()
+growth = np.diff(gdp) / gdp[:-1] * 100
+growth[:8]
+```
+
+###
+
+The book changes settings like these, for **NumPy** and for **pandas**, before running its examples, so its printed numbers can look shorter than yours. Display settings change only what is printed, never the values that are stored.
+
+### Exercise 10
+
+Change the code to draw a line plot of unemployment and inflation over time, leaving out the placeholder first quarter. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-10
+#| echo: false
+learnr2::question(
+  "Change the code to draw a line plot of unemployment and inflation over time, leaving out the placeholder first quarter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-10-answer
+#| echo: true
+#| fig-alt: "Line plot of US unemployment and inflation by quarter from 1959 to 2009. Inflation swings widely, with spikes in the 1970s and a deep drop in 2008, while unemployment moves in slower waves."
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .iloc[1:]
+    .assign(date=lambda d: d["year"] + (d["quarter"] - 1) / 4)
+)
+
+fig, ax = plt.subplots()
+ax.plot(macro["date"], macro["unemp"], label="unemp")
+ax.plot(macro["date"], macro["infl"], label="infl")
+ax.legend()
+plt.show()
+```
+
+###
+
+Inflation swings far more than unemployment, with spikes in the 1970s and a plunge late in 2008. Unemployment moves in slower waves and reaches its highest point in the early 1980s.
+
+### Exercise 11
+
+Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-11
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: setup-display-settings-and-the-books-data-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the US unemployment rate and the inflation rate by quarter from 1959 to 2009. Inflation peaked at 14.6 percent in late 1979, and unemployment peaked at 10.7 percent in late 1982."
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .iloc[1:]
+    .assign(date=lambda d: d["year"] + (d["quarter"] - 1) / 4)
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(macro["date"], macro["unemp"], label="Unemployment rate")
+ax.plot(macro["date"], macro["infl"], label="Inflation rate (annualized)")
+ax.axhline(0, color="gray", linewidth=0.8)
+fig.suptitle("US Unemployment and Inflation, 1959 to 2009", fontweight="bold")
+ax.set_title("Inflation peaked at 14.6% in late 1979, and unemployment at 10.7% in late 1982", fontsize=10)
+ax.set_xlabel("Year")
+ax.set_ylabel("Rate")
+ax.yaxis.set_major_formatter(PercentFormatter(decimals=0))
+ax.legend(frameon=False, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1959 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The two peaks are three years apart, inflation at 14.62 percent in the last quarter of 1979 and unemployment at 10.7 percent in the last quarter of 1982. Stating both in the subtitle gives a reader the takeaway before they study the lines.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: setup-display-settings-and-the-books-data-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the US unemployment rate and the annualized inflation rate for each quarter from 1959 to 2009. Inflation swings widely and peaked at 14.6% in late 1979, while unemployment moves more slowly and peaked at 10.7% in late 1982.
+
+###
+
+The chapter sorts the work of data analysis into reading and writing data, preparing it, transforming it, modeling it, and presenting it. This section did the first and the last, reading a file and presenting a finished plot.
+
+## Summary
+
+This tutorial covered [Chapter 1: Preliminaries](https://wesmckinney.com/book/preliminaries.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You met the kinds of structured data the book works with and the core libraries for analyzing them, using **pandas**, **NumPy**, and **Matplotlib** on the book's restaurant tips and US economic data.
+
+For more, browse the book's code and data in [wesm/pydata-book](https://github.com/wesm/pydata-book), and read [10 minutes to pandas](https://pandas.pydata.org/docs/user_guide/10min.html) for a quick tour of the library.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `preliminaries` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your preliminaries repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/preliminaries/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` is short, a setup chunk and one chunk per finished plot, yet anyone can rerun it to get the same page. The book's own code lives the same way, in notebooks that anyone can rerun.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/preliminaries/work.html
+```
+
+###
+
+Presenting results, the last of the chapter's tasks of data analysis, often means a web page like this one. Your page shows two findings, how tips track the bill and how US unemployment and inflation moved from 1959 to 2009.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "preliminaries")
+```
