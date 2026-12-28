@@ -1,0 +1,1243 @@
+---
+title: "Introduction to Modeling Libraries in Python"
+subtitle: "Model formulas, regression and autoregression with statsmodels, and predicting Titanic survival with scikit-learn."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 12
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import patsy
+import statsmodels.formula.api as smf
+from statsmodels.tsa.ar_model import AutoReg
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 12: Introduction to Modeling Libraries in Python](https://wesmckinney.com/book/modeling.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will hand data from **[pandas](https://pandas.pydata.org/docs/)** to models, writing model formulas with **[Patsy](https://patsy.readthedocs.io/)**, fitting regressions to simulated data with **[statsmodels](https://www.statsmodels.org/stable/)**, and predicting which Titanic passengers survived with **[scikit-learn](https://scikit-learn.org/stable/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `modeling-libraries`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Introduction to Modeling Libraries in Python"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named modeling-libraries. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Introduction to Modeling Libraries in Python\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The book spends most of its pages on loading, cleaning, and reshaping data, since analysts report that those jobs take most of their time. This chapter covers the step that follows, passing the prepared data to a model.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, `matplotlib.pyplot as plt`, `patsy`, and `statsmodels.formula.api as smf`, imports `AutoReg` from `statsmodels.tsa.ar_model`, and imports `LogisticRegression` from `sklearn.linear_model` and `cross_val_score` from `sklearn.model_selection`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, matplotlib.pyplot as plt, patsy, and statsmodels.formula.api as smf, imports AutoReg from statsmodels.tsa.ar_model, and imports LogisticRegression from sklearn.linear_model and cross_val_score from sklearn.model_selection. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import patsy
+import statsmodels.formula.api as smf
+from statsmodels.tsa.ar_model import AutoReg
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+```
+
+###
+
+**statsmodels** fits classical statistical models, such as linear regressions and time series models, and reports tests and intervals for their estimates. **scikit-learn** is a general machine learning toolkit, built around fitting a model to data and then predicting with it.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `modeling-libraries` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the modeling-libraries repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+modeling-libraries $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+This tutorial uses two kinds of data: numbers simulated from a model we write down, and a real table of passengers on the Titanic. Simulated data let you check a fit against the true answer, which real data never reveal.
+
+## pandas, Patsy, and statsmodels
+
+A model usually starts life as a **pandas** DataFrame and has to become arrays a fitting routine accepts. This section makes that conversion by hand, then with model formulas, and then fits a linear regression and an autoregressive time series model to simulated data.
+
+### Exercise 1
+
+Add a chunk that builds a DataFrame, `data`, with columns `x0` (1 to 5), `x1` (0.01, -0.01, 0.25, -4.1, 0), and `y` (-1.5, 0, 3.6, 1.3, -2), and converts it to a **NumPy** array. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that builds a DataFrame, data, with columns x0 (1 to 5), x1 (0.01, -0.01, 0.25, -4.1, 0), and y (-1.5, 0, 3.6, 1.3, -2), and converts it to a NumPy array. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-1-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+data.to_numpy()
+```
+
+###
+
+The array keeps every value but drops the column names, so any labels a model's output needs must be attached again afterward. It is a plain array of decimals because all three columns are numeric, and a text column would have turned it into an array of generic Python objects.
+
+### Exercise 2
+
+Change the code to add a categorical column, `category`, with values a, b, a, a, b, and then replace that column with one indicator column per category. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-2
+#| echo: false
+learnr2::question(
+  "Change the code to add a categorical column, category, with values a, b, a, a, b, and then replace that column with one indicator column per category. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-2-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+data = data.assign(category=pd.Categorical(["a", "b", "a", "a", "b"]))
+data.drop(columns="category").join(pd.get_dummies(data["category"], prefix="category", dtype=float))
+```
+
+###
+
+Each indicator, or *dummy variable*, is 1 where the row has that category and 0 elsewhere, so `category_a` and `category_b` always add up to 1. That sum duplicates an intercept, which is one of the details that makes building dummies by hand easy to get wrong.
+
+### Exercise 3
+
+Replace the code with code that rebuilds `data` with only `x0`, `x1`, and `y`, then uses a model formula to build the response and predictor matrices for predicting `y` from `x0` and `x1`. Show the predictor matrix. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-3
+#| echo: false
+learnr2::question(
+  "Replace the code with code that rebuilds data with only x0, x1, and y, then uses a model formula to build the response and predictor matrices for predicting y from x0 and x1. Show the predictor matrix. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-3-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+y, X = patsy.dmatrices("y ~ x0 + x1", data)
+X
+```
+
+###
+
+In the formula `y ~ x0 + x1`, the plus lists the terms that become columns of the matrix rather than adding `x0` to `x1`. **Patsy** added the column of ones named `Intercept` on its own, as linear models conventionally include one, and a term of `+ 0` would leave it out.
+
+### Exercise 4
+
+Change the code to fit an ordinary least squares regression of the response on the predictor matrix, and show the coefficients labeled with the matrix's column names. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-4
+#| echo: false
+learnr2::question(
+  "Change the code to fit an ordinary least squares regression of the response on the predictor matrix, and show the coefficients labeled with the matrix's column names. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-4-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+y, X = patsy.dmatrices("y ~ x0 + x1", data)
+coef, *_ = np.linalg.lstsq(X, y, rcond=None)
+pd.Series(coef.squeeze(), index=X.design_info.column_names)
+```
+
+###
+
+The matrix is a **NumPy** array that also carries its column names, which is how the labels found their way back onto the three coefficients. **Patsy** is now maintained but no longer developed, and **statsmodels** 0.15 also accepts formulas through its successor, **[formulaic](https://matthewwardrop.github.io/formulaic/)**, which uses the same formula language.
+
+### Exercise 5
+
+Change the formula so that `x0` is standardized to mean 0 and standard deviation 1 and `x1` is centered on its mean, and show the predictor matrix. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-5
+#| echo: false
+learnr2::question(
+  "Change the formula so that x0 is standardized to mean 0 and standard deviation 1 and x1 is centered on its mean, and show the predictor matrix. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-5-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+y, X = patsy.dmatrices("y ~ standardize(x0) + center(x1)", data)
+X
+```
+
+###
+
+Both transformations use statistics of these five rows: `x0` has a mean of 3 and a standard deviation of 1.41, and `x1` has a mean of -0.77. So `x1` of 0.01 became 0.78 after centering.
+
+### Exercise 6
+
+Change the code to apply the same two transformations to four new rows, with `x0` of 6, 7, 8, 9 and `x1` of 3.1, -0.5, 0, 2.3, using the statistics of the original five rows. Show the new predictor matrix. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-6
+#| echo: false
+learnr2::question(
+  "Change the code to apply the same two transformations to four new rows, with x0 of 6, 7, 8, 9 and x1 of 3.1, -0.5, 0, 2.3, using the statistics of the original five rows. Show the new predictor matrix. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-6-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+y, X = patsy.dmatrices("y ~ standardize(x0) + center(x1)", data)
+new_data = pd.DataFrame({"x0": [6, 7, 8, 9], "x1": [3.1, -0.5, 0, 2.3]})
+patsy.build_design_matrices([X.design_info], new_data)[0]
+```
+
+###
+
+A transformation like this is *stateful*: it remembers statistics from the data it was first built on and reuses them on any new data. The new `x1` of 3.1 became 3.87 because it was shifted by the original mean of -0.77, not by the mean of the four new rows.
+
+### Exercise 7
+
+Change the code to put the text column `category` (a, b, a, a, b) back into `data`, and show the predictor matrix for predicting `y` from `x0` and `category` with a formula. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-7
+#| echo: false
+learnr2::question(
+  "Change the code to put the text column category (a, b, a, a, b) back into data, and show the predictor matrix for predicting y from x0 and category with a formula. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-7-answer
+#| echo: true
+data = pd.DataFrame({
+    "x0": [1, 2, 3, 4, 5],
+    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+})
+data = data.assign(category=["a", "b", "a", "a", "b"])
+y, X = patsy.dmatrices("y ~ x0 + category", data)
+X
+```
+
+###
+
+The formula turned the text column into a single indicator, `category[T.b]`, and left out level a, because with an intercept present a second indicator would duplicate it. Building the dummies yourself, two exercises ago, gave you both columns, and choosing which to drop was left to you.
+
+### Exercise 8
+
+Replace the code with a simulation seeded with 12345: 100 values of each of three normal predictors with mean 0 and variances 0.4, 0.6, and 0.2, drawn one predictor at a time, then 100 noise values with variance 0.1. Set `y` to 0.1, 0.3, and 0.5 times the predictors plus the noise. Show the first five rows, with columns `col0`, `col1`, `col2`, and `y`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-8
+#| echo: false
+learnr2::question(
+  "Replace the code with a simulation seeded with 12345: 100 values of each of three normal predictors with mean 0 and variances 0.4, 0.6, and 0.2, drawn one predictor at a time, then 100 noise values with variance 0.1. Set y to 0.1, 0.3, and 0.5 times the predictors plus the noise. Show the first five rows, with columns col0, col1, col2, and y. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-8-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+predictors = np.column_stack([rng.normal(0, np.sqrt(v), size=100) for v in [0.4, 0.6, 0.2]])
+noise = rng.normal(0, np.sqrt(0.1), size=100)
+sim = (
+    pd.DataFrame(predictors, columns=["col0", "col1", "col2"])
+    .assign(y=predictors @ [0.1, 0.3, 0.5] + noise)
+)
+sim.head()
+```
+
+###
+
+Because we wrote down the true coefficients, 0.1, 0.3, and 0.5, we can check how close a fitted model comes to them. The first value of `col0`, -0.900506, matches the chapter's printout, since its generator was seeded the same way.
+
+### Exercise 9
+
+Change the code to fit an ordinary least squares regression of `y` on `col0`, `col1`, and `col2` with a formula, and show each coefficient with its 95 percent confidence interval. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-9
+#| echo: false
+learnr2::question(
+  "Change the code to fit an ordinary least squares regression of y on col0, col1, and col2 with a formula, and show each coefficient with its 95 percent confidence interval. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-9-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+predictors = np.column_stack([rng.normal(0, np.sqrt(v), size=100) for v in [0.4, 0.6, 0.2]])
+noise = rng.normal(0, np.sqrt(0.1), size=100)
+sim = (
+    pd.DataFrame(predictors, columns=["col0", "col1", "col2"])
+    .assign(y=predictors @ [0.1, 0.3, 0.5] + noise)
+)
+fit = smf.ols("y ~ col0 + col1 + col2", data=sim).fit()
+fit.conf_int().set_axis(["lower", "upper"], axis=1).assign(coef=fit.params).round(3)
+```
+
+###
+
+With a formula and a DataFrame, **statsmodels** added the intercept itself and labeled every result with its column name. Each interval contains its true value, but the one for `col0`, from -0.041 to 0.173, also contains zero, so 100 rows cannot rule out that `col0` has no effect at all.
+
+### Exercise 10
+
+Replace the code with a new simulation seeded with 12345: a series that starts 4, 4 and then gains 1,000 more values, each 0.8 times the previous value, minus 0.4 times the one before that, plus normal noise with variance 0.1. Show the first eight values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-10
+#| echo: false
+learnr2::question(
+  "Replace the code with a new simulation seeded with 12345: a series that starts 4, 4 and then gains 1,000 more values, each 0.8 times the previous value, minus 0.4 times the one before that, plus normal noise with variance 0.1. Show the first eight values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-10-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+noise = rng.normal(0, np.sqrt(0.1), size=1000)
+values = [4, 4]
+for e in noise:
+    values.append(0.8 * values[-1] - 0.4 * values[-2] + e)
+np.round(values[:8], 3)
+```
+
+###
+
+This is an *autoregressive* process of order 2, AR(2), in which each value depends on the two before it plus fresh noise. Starting from 4, the series drops below zero by its fourth value and then wanders around zero.
+
+### Exercise 11
+
+Change the code to fit an autoregressive model with five lags to the series, and show each coefficient with its 95 percent confidence interval. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-11
+#| echo: false
+learnr2::question(
+  "Change the code to fit an autoregressive model with five lags to the series, and show each coefficient with its 95 percent confidence interval. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-11-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+noise = rng.normal(0, np.sqrt(0.1), size=1000)
+values = [4, 4]
+for e in noise:
+    values.append(0.8 * values[-1] - 0.4 * values[-2] + e)
+fit = AutoReg(pd.Series(values), lags=5).fit()
+intervals = fit.conf_int().set_axis(["lower", "upper"], axis=1).assign(coef=fit.params)
+intervals.round(3)
+```
+
+###
+
+When you do not know how many lags a series has, you can fit more than you expect and see which ones come back near zero. Here the first two lags are estimated at 0.823 and -0.436, while lags 3 to 5 are all within 0.03 of zero, with intervals that include it.
+
+### Exercise 12
+
+Change the code to draw a bar chart of the five estimated lag coefficients. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-12
+#| echo: false
+learnr2::question(
+  "Change the code to draw a bar chart of the five estimated lag coefficients. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-12-answer
+#| echo: true
+#| fig-alt: "Bar chart of the five estimated lag coefficients of the simulated series. Lag 1 is about 0.8, lag 2 about -0.4, and lags 3 to 5 are close to zero."
+rng = np.random.default_rng(seed=12345)
+noise = rng.normal(0, np.sqrt(0.1), size=1000)
+values = [4, 4]
+for e in noise:
+    values.append(0.8 * values[-1] - 0.4 * values[-2] + e)
+fit = AutoReg(pd.Series(values), lags=5).fit()
+intervals = fit.conf_int().set_axis(["lower", "upper"], axis=1).assign(coef=fit.params)
+
+fig, ax = plt.subplots()
+ax.bar(range(1, 6), intervals["coef"].iloc[1:])
+ax.set_xlabel("lag")
+ax.set_ylabel("coef")
+plt.show()
+```
+
+###
+
+Two bars stand out, a tall positive one at lag 1 and a negative one at lag 2, and the other three are barely visible. A bar alone does not say whether a small estimate could be zero, which is what the confidence intervals add.
+
+### Exercise 13
+
+Add error bars for the 95 percent confidence intervals and a marker at each lag's true value. Finish the plot with a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-13
+#| echo: false
+learnr2::question(
+  "Add error bars for the 95 percent confidence intervals and a marker at each lag's true value. Finish the plot with a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: pandas-patsy-and-statsmodels-13-answer
+#| echo: true
+#| fig-alt: "Bar chart of the five estimated lag coefficients of a simulated AR(2) series, with 95 percent confidence intervals and red markers at the true values. The estimates for lags 1 and 2 sit close to the true 0.8 and -0.4, and lags 3 to 5 are near zero with intervals that include zero."
+rng = np.random.default_rng(seed=12345)
+noise = rng.normal(0, np.sqrt(0.1), size=1000)
+values = [4, 4]
+for e in noise:
+    values.append(0.8 * values[-1] - 0.4 * values[-2] + e)
+fit = AutoReg(pd.Series(values), lags=5).fit()
+intervals = fit.conf_int().set_axis(["lower", "upper"], axis=1).assign(coef=fit.params)
+lags = intervals.iloc[1:]
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.bar(range(1, 6), lags["coef"], label="Estimate")
+ax.errorbar(range(1, 6), lags["coef"],
+            yerr=[lags["coef"] - lags["lower"], lags["upper"] - lags["coef"]],
+            fmt="none", color="black", capsize=4, label="95% confidence interval")
+ax.scatter(range(1, 6), [0.8, -0.4, 0, 0, 0], color="red", zorder=3, label="True value")
+ax.axhline(0, color="gray", linewidth=0.8)
+fig.suptitle("Estimated Lag Coefficients of a Simulated AR(2) Series", fontweight="bold")
+ax.set_title("A five-lag fit recovers the true 0.8 and -0.4 and finds the other three lags near zero", fontsize=10)
+ax.set_xlabel("Lag (steps back)")
+ax.set_ylabel("Coefficient")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: simulation from Python for Data Analysis, 3rd edition, Chapter 12 (1,000 steps, seed 12345)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Both true values fall inside their intervals, 0.8 between 0.761 and 0.885, and -0.4 between -0.516 and -0.355. **statsmodels** also covers models this tutorial does not, such as generalized linear models, models with random effects, ANOVA tables, and state space models for time series.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the five estimated lag coefficients of a simulated AR(2) series, with 95 percent confidence intervals and the true values marked. The estimates for lags 1 and 2 sit close to the true 0.8 and -0.4, and lags 3 to 5 are near zero.
+
+###
+
+The model recovered the truth because the series really was generated from two lags, with nothing left out. With real data the true lags are unknown, so a fit like this one is evidence about them, not a check.
+
+### Exercise 15
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add model formula and statsmodels analysis
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: pandas-patsy-and-statsmodels-15
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add model formula and statsmodels analysis\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+modeling-libraries $ git log --oneline -3
+4d1e7a2 Add model formula and statsmodels analysis
+9b03c5f Initial setup with work.qmd and .gitignore
+```
+
+###
+
+The chapter calls the work of turning raw data into useful model inputs *feature engineering*, and much of it uses the grouping and aggregating tools from earlier chapters. Dummy variables and standardized columns, both built in this section, are simple examples.
+
+## scikit-learn
+
+**scikit-learn** fits a model to one dataset and then predicts outcomes for another. This section uses it to predict which passengers on the Titanic survived, and then asks how good those predictions really are.
+
+### Exercise 1
+
+Download `train.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/modeling-libraries/data/train.csv` and `test.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/modeling-libraries/data/test.csv`, and save both in `data/`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: scikit-learn-1
+#| echo: false
+learnr2::question(
+  "Download train.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/modeling-libraries/data/train.csv and test.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/modeling-libraries/data/test.csv, and save both in data/. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+modeling-libraries $ ls data
+test.csv  train.csv
+```
+
+###
+
+The two files come from a long-running introductory competition on [Kaggle](https://www.kaggle.com/competitions/titanic), a site that hosts prediction contests, about which passengers survived the sinking of the Titanic in April 1912. The book's repository keeps them in `datasets/titanic`.
+
+### Exercise 2
+
+Start a new chunk at the bottom of `work.qmd` that reads `data/train.csv` into `train` and `data/test.csv` into `test`, prints the size of each, and shows the first five rows of `train`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads data/train.csv into train and data/test.csv into test, prints the size of each, and shows the first five rows of train. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-2-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+test = pd.read_csv("data/test.csv")
+print(train.shape, test.shape)
+train.head()
+```
+
+###
+
+`train` has 891 passengers and 12 columns, and `test` has 418 passengers but only 11. The missing column is `Survived`, which the competition withheld so that entries could be scored against answers no entrant could see.
+
+### Exercise 3
+
+Change the code to count the missing values in each column of both tables, showing only the columns that have any. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-3
+#| echo: false
+learnr2::question(
+  "Change the code to count the missing values in each column of both tables, showing only the columns that have any. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-3-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+test = pd.read_csv("data/test.csv")
+(
+    pd.concat({"train": train.isna().sum(), "test": test.isna().sum()}, axis=1)
+    .query("train > 0 or test > 0")
+    .astype(int)
+)
+```
+
+###
+
+`Age` is missing for 177 training passengers and 86 test passengers, and `Cabin` for most passengers in both. Most fitting routines in **statsmodels** and **scikit-learn** refuse missing values, so every gap in a predictor must be filled or its rows dropped before fitting.
+
+### Exercise 4
+
+Change the code to show the share of training passengers who survived for each combination of sex and passenger class, with sex in the rows and class in the columns. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-4
+#| echo: false
+learnr2::question(
+  "Change the code to show the share of training passengers who survived for each combination of sex and passenger class, with sex in the rows and class in the columns. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-4-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+train.pivot_table(index="Sex", columns="Pclass", values="Survived", aggfunc="mean").round(2)
+```
+
+###
+
+Sex and class together split the passengers sharply: 97 percent of first-class women survived, but only 14 percent of third-class men. Even first-class men, the luckiest men, survived at a lower rate than third-class women, the unluckiest women, 37 percent against 50.
+
+### Exercise 5
+
+Change the code to fill the missing ages in both tables with the median age of the training passengers, and add a column, `IsFemale`, that is 1 for female passengers and 0 for male ones. Show the five most common ages in `train`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-5
+#| echo: false
+learnr2::question(
+  "Change the code to fill the missing ages in both tables with the median age of the training passengers, and add a column, IsFemale, that is 1 for female passengers and 0 for male ones. Show the five most common ages in train. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-5-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+test = pd.read_csv("data/test.csv")
+median_age = train["Age"].median()
+train = train.assign(Age=train["Age"].fillna(median_age), IsFemale=(train["Sex"] == "female").astype(int))
+test = test.assign(Age=test["Age"].fillna(median_age), IsFemale=(test["Sex"] == "female").astype(int))
+train["Age"].value_counts().head()
+```
+
+###
+
+The training median is 28, so filling the gaps turned the 25 passengers recorded as 28 into 202. Filling with one value is the simplest form of *imputation*, and it piles rows up at that value, which a histogram of age would now show as a spike.
+
+### Exercise 6
+
+Change the code to fit a logistic regression that predicts survival in `train` from class, `IsFemale`, and age, and show the coefficient for each of the three predictors. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-6
+#| echo: false
+learnr2::question(
+  "Change the code to fit a logistic regression that predicts survival in train from class, IsFemale, and age, and show the coefficient for each of the three predictors. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-6-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+model = LogisticRegression().fit(X_train, y_train)
+pd.Series(model.coef_[0], index=predictors).round(3)
+```
+
+###
+
+The coefficients are on the log-odds scale, so being female adds 2.520 to the log odds of survival, each step down in class subtracts 1.142, and each year of age subtracts 0.033. **scikit-learn** took plain **NumPy** arrays and returned a plain array, so the names are there only because we attached them.
+
+### Exercise 7
+
+Change the code to predict survival for the passengers in `test`, after filling their missing ages and adding `IsFemale` the same way, and show how many are predicted to survive and how many not. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-7
+#| echo: false
+learnr2::question(
+  "Change the code to predict survival for the passengers in test, after filling their missing ages and adding IsFemale the same way, and show how many are predicted to survive and how many not. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-7-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+test = pd.read_csv("data/test.csv")
+test = test.assign(Age=test["Age"].fillna(median_age), IsFemale=(test["Sex"] == "female").astype(int))
+model = LogisticRegression().fit(X_train, y_train)
+pd.Series(model.predict(test[predictors].to_numpy())).value_counts()
+```
+
+###
+
+The model predicts that 160 of the 418 test passengers survived. Their true outcomes are not in the file, so nothing here can say how many of those predictions are right.
+
+### Exercise 8
+
+Change the code to show the model's accuracy on the training passengers it was fitted to, and then its accuracy in four-fold cross-validation on those same passengers, fold by fold and on average. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-8
+#| echo: false
+learnr2::question(
+  "Change the code to show the model's accuracy on the training passengers it was fitted to, and then its accuracy in four-fold cross-validation on those same passengers, fold by fold and on average. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-8-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+model = LogisticRegression().fit(X_train, y_train)
+print(round(model.score(X_train, y_train), 3))
+scores = cross_val_score(LogisticRegression(), X_train, y_train, cv=4)
+print(scores.round(3), round(scores.mean(), 3))
+```
+
+###
+
+*Cross-validation* splits the training data into parts, fits the model on all but one part, scores it on the part held out, and repeats until every part has been held out once. Its average, 78.5 percent, is a little below the 78.8 percent the model scores on the passengers it was fitted to, a score that flatters any model.
+
+### Exercise 9
+
+In your own words, what is cross-validation?
+
+```{r}
+#| label: scikit-learn-9
+#| echo: false
+learnr2::question(
+  "In your own words, what is cross-validation?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Cross-validation estimates how well a model predicts data it has not seen. It splits the training data into parts, fits the model on all but one part, scores it on the part left out, and repeats until every part has been left out once, then averages the scores.
+
+###
+
+Cross-validation is also how a model's settings are tuned: try each candidate setting and keep the one with the best held-out score. **scikit-learn**'s logistic regression has a variant that runs this search over its regularization strength for you.
+
+### Exercise 10
+
+Change the code to compare the cross-validated accuracy with the accuracy of two simple rules on the training passengers: predict that nobody survived, and predict that every woman survived and every man died. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: scikit-learn-10
+#| echo: false
+learnr2::question(
+  "Change the code to compare the cross-validated accuracy with the accuracy of two simple rules on the training passengers: predict that nobody survived, and predict that every woman survived and every man died. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-10-answer
+#| echo: true
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+pd.Series({
+    "nobody survived": (train["Survived"] == 0).mean(),
+    "women survived, men died": (train["IsFemale"] == train["Survived"]).mean(),
+    "logistic regression": cross_val_score(LogisticRegression(), X_train, y_train, cv=4).mean(),
+}).round(3)
+```
+
+###
+
+The cross-validated model is no more accurate than the rule that women survived and men died, 78.5 percent against 78.7. A simple rule like this, a *baseline*, is the first thing to compare a model with, since an accuracy figure on its own says nothing about what the model added.
+
+### Exercise 11
+
+Change the code to plot the model's predicted chance of survival against age, from 1 to 80, with one line for each combination of class and sex. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scikit-learn-11
+#| echo: false
+learnr2::question(
+  "Change the code to plot the model's predicted chance of survival against age, from 1 to 80, with one line for each combination of class and sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the predicted probability of survival against age, from 1 to 80, with six lines for the combinations of class and sex. Every line falls with age, and the lines for women sit above the lines for men in the same class."
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+model = LogisticRegression().fit(X_train, y_train)
+ages = np.arange(1, 81)
+curves = pd.DataFrame(
+    {f"{pclass} {is_female}": model.predict_proba(np.column_stack([np.full(80, pclass), np.full(80, is_female), ages]))[:, 1]
+     for pclass in [1, 2, 3] for is_female in [1, 0]},
+    index=ages,
+)
+
+ax = curves.plot()
+ax.set_xlabel("Age")
+ax.set_ylabel("probability")
+plt.show()
+```
+
+###
+
+Every line falls with age, and the six lines keep the same order at every age, because the model adds the same age effect to every group on the log-odds scale. Third-class women, the third line from the top, start above every group of men but fall below a coin flip in middle age.
+
+### Exercise 12
+
+Add a dashed line at 50 percent, the chance above which the model predicts survival. Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scikit-learn-12
+#| echo: false
+learnr2::question(
+  "Add a dashed line at 50 percent, the chance above which the model predicts survival. Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: scikit-learn-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the predicted chance of surviving the Titanic against age, with one line for each sex and class and a dotted line at 50 percent. Women in every class start above 50 percent, while among men only first-class passengers under 28 are above it."
+train = pd.read_csv("data/train.csv")
+median_age = train["Age"].median()
+train = train.assign(
+    Age=train["Age"].fillna(median_age),
+    IsFemale=(train["Sex"] == "female").astype(int),
+)
+predictors = ["Pclass", "IsFemale", "Age"]
+X_train = train[predictors].to_numpy()
+y_train = train["Survived"].to_numpy()
+model = LogisticRegression().fit(X_train, y_train)
+ages = np.arange(1, 81)
+curves = pd.DataFrame(
+    {f"{sex}, class {pclass}": model.predict_proba(np.column_stack([np.full(80, pclass), np.full(80, is_female), ages]))[:, 1] * 100
+     for pclass in [1, 2, 3] for is_female, sex in [(1, "Women"), (0, "Men")]},
+    index=ages,
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+curves.plot(ax=ax, style=["-", "--"] * 3, color=["C0", "C0", "C1", "C1", "C2", "C2"])
+ax.axhline(50, color="gray", linestyle=":", linewidth=1)
+fig.suptitle("Predicted Chance of Surviving the Titanic by Age, Sex, and Class", fontweight="bold")
+ax.set_title("The model predicts survival for most women and for first-class men under 28", fontsize=10)
+ax.set_xlabel("Age (years)")
+ax.set_ylabel("Predicted chance of survival")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.set_ylim(0, 118)
+ax.legend(frameon=False, fontsize=8, ncol=3, loc="upper center")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: train.csv from Python for Data Analysis, 3rd edition (891 passengers, logistic regression)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The model's predictions depart from the rule that women survived and men died in only two groups, third-class women over about 35 and first-class men under 28. That is why its accuracy came out almost exactly the same as the rule's.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: scikit-learn-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the model's predicted chance of surviving the Titanic against age, with one line for each combination of sex and class. Women's chances sit above men's in every class and all fall with age, and the model predicts survival for most women and for first-class men under 28.
+
+###
+
+The chapter does not present this as a strong model, and adding fare, port of embarkation, or family size might well improve it. Cross-validated accuracy, checked against a baseline, is how you would find out.
+
+## Summary
+
+This tutorial covered [Chapter 12: Introduction to Modeling Libraries in Python](https://wesmckinney.com/book/modeling.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You handed data from **pandas** to models, writing model formulas with **Patsy**, fitting regressions to simulated data with **statsmodels**, and predicting which Titanic passengers survived with **scikit-learn**.
+
+For more, read the [scikit-learn user guide](https://scikit-learn.org/stable/user_guide.html), whose chapter on [cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html) explains the method used here, and the [statsmodels documentation](https://www.statsmodels.org/stable/), as the chapter itself recommends.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `modeling-libraries` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your modeling-libraries repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/modeling-libraries/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` ends on two findings: a time series model that recovers the lags it was simulated from, and a survival model that barely beats a simple rule. Both came from checking a fit against something known, the true values in one case and a baseline in the other.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/modeling-libraries/work.html
+```
+
+###
+
+The chapter closes by advising readers to follow each library's documentation, since books fall behind the software they describe. **scikit-learn** 1.10, for example, deprecated `C`, the regularization argument the chapter passes, in favor of `alpha`, which is 1 divided by `C`.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "modeling-libraries")
+```

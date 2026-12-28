@@ -1,0 +1,1154 @@
+---
+title: "Bitly Data from 1.USA.gov"
+subtitle: "Parsing JSON clicks on government links, then counting time zones and browsers with plain Python and pandas."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 13
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import json
+from collections import Counter
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Section 13.1: Bitly Data from 1.USA.gov](https://wesmckinney.com/book/data-analysis-examples.html) of Chapter 13 from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will parse a file of web clicks stored as JSON and count where the clicks came from, first with plain Python and then with **[pandas](https://pandas.pydata.org/docs/)**, **[NumPy](https://numpy.org/doc/stable/)**, and **[Matplotlib](https://matplotlib.org/stable/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `bitly-data`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Bitly Data from 1.USA.gov"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named bitly-data. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Bitly Data from 1.USA.gov\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The book's last chapter turns from teaching tools to using them, working through several real datasets from raw file to finding. This tutorial takes the first of them, a sample of clicks on shortened links to US government websites.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `json`, imports `Counter` from `collections`, and imports `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports json, imports Counter from collections, and imports numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import json
+from collections import Counter
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+`json` and `collections` are part of Python's standard library, so they need no installation. The first topic counts with them alone, and the second repeats the counts with **pandas**, which makes the same work much shorter.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `bitly-data` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the bitly-data repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+bitly-data $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The data file comes from the book's repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), where it sits in `datasets/bitly_usagov`. The live feed it was saved from has since shut down, so the file cannot be fetched again from its original source.
+
+## Counting time zones in pure Python
+
+In 2011 and 2012, the link shortener Bitly and the government site USA.gov published a feed of anonymous records of clicks on shortened `.gov` and `.mil` links. This section reads one saved hour of that feed and counts the clicks by time zone using nothing but Python's standard library.
+
+### Exercise 1
+
+Download `example.txt` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/bitly-data/data/example.txt` and save it as `data/example.txt`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-1
+#| echo: false
+learnr2::question(
+  "Download example.txt from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/bitly-data/data/example.txt and save it as data/example.txt. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+bitly-data $ ls data
+example.txt
+```
+
+###
+
+The file is 1.6 MB of text, one line per record. The feed had shut down by 2022, when the third edition was written, so the book preserved this one file for its examples.
+
+### Exercise 2
+
+Add a chunk that opens `data/example.txt` and prints its first line. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that opens data/example.txt and prints its first line. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-2-answer
+#| echo: true
+with open("data/example.txt") as f:
+    print(f.readline())
+```
+
+###
+
+Each line is written in *JSON*, short for JavaScript Object Notation, a plain-text format for web data in which braces hold `"key": value` pairs and square brackets hold lists. The slashes appear as `\/` because JSON allows a forward slash to be escaped with a backslash.
+
+### Exercise 3
+
+Change the code to turn every line of the file into a Python dictionary, keeping the dictionaries in a list called `records`. Print how many records there are, and show the first record with one key per line. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-3
+#| echo: false
+learnr2::question(
+  "Change the code to turn every line of the file into a Python dictionary, keeping the dictionaries in a list called records. Print how many records there are, and show the first record with one key per line. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-3-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+print(len(records))
+pd.Series(records[0])
+```
+
+###
+
+A JSON object maps directly onto a Python dictionary, so the file became a list of 3,560 dictionaries with keys such as `tz` for the time zone, `c` for the country, and `a` for the user's browser or app. Some values are themselves lists, such as `ll`, the latitude and longitude where the click was placed.
+
+### Exercise 4
+
+In your own words, what is JSON?
+
+```{r}
+#| label: counting-time-zones-in-pure-python-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is JSON?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+JSON, or JavaScript Object Notation, is a plain-text format for structured data that is common on the web. It writes objects as key and value pairs inside braces and lists inside square brackets, and Python reads each object as a dictionary.
+
+###
+
+Python's standard library reads JSON with the `json` module, and **pandas** can read a file of JSON lines into a DataFrame directly. Other common formats for web data include CSV, XML, and HTML tables.
+
+### Exercise 5
+
+Change the code to try to make a list of the time zone, `tz`, of every record, and print the error message Python gives without stopping the render. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-5
+#| echo: false
+learnr2::question(
+  "Change the code to try to make a list of the time zone, tz, of every record, and print the error message Python gives without stopping the render. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-5-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+try:
+    time_zones = [rec["tz"] for rec in records]
+except KeyError as error:
+    print("KeyError:", error)
+```
+
+###
+
+A `KeyError` means that at least one dictionary has no `tz` key at all. JSON records need not share the same keys, which is one way this format differs from the rows of a table.
+
+### Exercise 6
+
+Change the code to count the records that have no `tz` key and show the first three of them. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-6
+#| echo: false
+learnr2::question(
+  "Change the code to count the records that have no tz key and show the first three of them. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-6-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+no_tz = [rec for rec in records if "tz" not in rec]
+print(len(no_tz))
+no_tz[:3]
+```
+
+###
+
+All 120 records without a time zone hold a single key, `_heartbeat_`, and no click data at all. They arrive every 30 seconds, like signals that the feed was still running, so they are not clicks at all.
+
+### Exercise 7
+
+Change the code to make a list, `time_zones`, of the time zone of every record that has one. Print its length and its first ten entries. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-7
+#| echo: false
+learnr2::question(
+  "Change the code to make a list, time_zones, of the time zone of every record that has one. Print its length and its first ten entries. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-7-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+print(len(time_zones))
+time_zones[:10]
+```
+
+###
+
+The 3,440 remaining records are the real clicks, 3,560 minus the 120 heartbeats. Three of the first ten zones are empty strings, so a click can have a `tz` key and still have no known time zone.
+
+### Exercise 8
+
+Change the code to count how many times each time zone appears, using a plain dictionary that you fill as you loop over `time_zones`. Show the count for `America/New_York` and the number of distinct time zones. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-8
+#| echo: false
+learnr2::question(
+  "Change the code to count how many times each time zone appears, using a plain dictionary that you fill as you loop over time_zones. Show the count for America/New_York and the number of distinct time zones. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-8-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+counts = {}
+for tz in time_zones:
+    counts[tz] = counts.get(tz, 0) + 1
+print(counts["America/New_York"])
+len(counts)
+```
+
+###
+
+New York's zone has 1,251 clicks, and the 3,440 clicks fall into 97 distinct zones, counting the empty string as one of them. The standard library's `defaultdict`, which starts each new key at zero, shortens a loop like this by one line.
+
+### Exercise 9
+
+Change the code to show the ten most common time zones with their counts, by sorting pairs of count and zone. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-9
+#| echo: false
+learnr2::question(
+  "Change the code to show the ten most common time zones with their counts, by sorting pairs of count and zone. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-9-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+counts = {}
+for tz in time_zones:
+    counts[tz] = counts.get(tz, 0) + 1
+sorted((count, tz) for tz, count in counts.items())[-10:]
+```
+
+###
+
+Sorting pairs of count and zone puts the largest counts last, so the top ten are the last ten pairs. The empty zone, with 521 clicks, is second only to New York.
+
+### Exercise 10
+
+Change the code to get the same ten most common time zones with a single counting tool from the standard library. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-10
+#| echo: false
+learnr2::question(
+  "Change the code to get the same ten most common time zones with a single counting tool from the standard library. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-10-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+Counter(time_zones).most_common(10)
+```
+
+###
+
+A `Counter` does the counting and the sorting in two short steps, and lists the most common zone first. Four of the top five zones are in the continental United States, as you would expect for clicks on US government links.
+
+### Exercise 11
+
+Change the code to draw a horizontal bar chart of the ten most common time zones and their counts. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a horizontal bar chart of the ten most common time zones and their counts. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-11-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of click counts for the ten most common time zones. The top bar, America/New_York, is far longer than the rest, and the second bar has no label."
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+names, values = zip(*Counter(time_zones).most_common(10))
+
+fig, ax = plt.subplots()
+ax.barh(names, values)
+plt.show()
+```
+
+###
+
+The most common zone is drawn at the bottom, since a horizontal bar chart starts from the bottom, and the empty zone's bar has a blank label. Both need fixing before a reader can make sense of the chart.
+
+### Exercise 12
+
+Put the most common zone at the top and label the empty zone as Unknown. Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-12
+#| echo: false
+learnr2::question(
+  "Put the most common zone at the top and label the empty zone as Unknown. Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-in-pure-python-12-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of click counts for the ten most common time zones, largest at the top. America/New_York leads with 1,251 clicks, followed by Unknown with 521, then Chicago, Los Angeles, and Denver."
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+time_zones = [rec["tz"] for rec in records if "tz" in rec]
+top = Counter(time_zones).most_common(10)
+names = [tz if tz else "Unknown" for tz, count in top][::-1]
+values = [count for tz, count in top][::-1]
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.barh(names, values)
+fig.suptitle("Clicks on 1.USA.gov Links by Time Zone", fontweight="bold")
+ax.set_title("New York leads with 1,251 clicks, and 521 clicks have no known zone", fontsize=10)
+ax.set_xlabel("Clicks")
+ax.set_ylabel("Time zone")
+ax.xaxis.set_major_formatter("{x:,.0f}")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: example.txt from Python for Data Analysis, 3rd edition (3,440 clicks)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+An Unknown bar this large is a warning that any ranking of places from these data leaves out about one click in seven. The chapter keeps the empty zones in its counts for now, rather than dropping them silently.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the number of clicks from each of the ten most common time zones, with the largest at the top. New York's zone leads with 1,251 of the 3,440 clicks, and 521 clicks have no known time zone.
+
+###
+
+Time zones are a rough stand-in for location, since one zone covers many cities and states. America/New_York, for example, covers most of the US East Coast.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add pure Python time zone counts
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: counting-time-zones-in-pure-python-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add pure Python time zone counts\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+bitly-data $ git log --oneline -3
+7c2e91b Add pure Python time zone counts
+a41d0f3 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+The chapter writes the counting loop as a reusable function and then shows that the standard library already has one. Checking for an existing tool before writing your own is a habit worth keeping.
+
+## Counting time zones with pandas
+
+A DataFrame built from the same records makes every count a single step and opens the door to grouping. This section repeats the time zone counts with **pandas**, looks at what the empty zones and the browser strings hold, and compares Windows users across the top zones.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that reads the records again, makes them into a DataFrame called `frame`, prints its size, and shows how many non-missing values each column has. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads the records again, makes them into a DataFrame called frame, prints its size, and shows how many non-missing values each column has. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-1-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+print(frame.shape)
+frame.notna().sum()
+```
+
+###
+
+Each of the 18 columns is a key found in at least one record, and a record without that key gets a missing value. Only 2,919 rows have a country, city, and coordinates, 641 fewer than the 3,560 rows.
+
+### Exercise 2
+
+Change the code to show the times of the earliest and latest clicks as dates and times, from the `t` column of Unix timestamps. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-2
+#| echo: false
+learnr2::question(
+  "Change the code to show the times of the earliest and latest clicks as dates and times, from the t column of Unix timestamps. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-2-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+pd.to_datetime(frame["t"], unit="s").agg(["min", "max"])
+```
+
+###
+
+The clicks run from 18:40 to 19:40 UTC on 16 March 2012, exactly one hour. Every count in this tutorial describes that hour, a Friday afternoon in the United States, and not the feed as a whole.
+
+### Exercise 3
+
+Change the code to count the time zones, labeling records with no time zone "Missing" and records with an empty one "Unknown", and show the ten most common. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-3
+#| echo: false
+learnr2::question(
+  "Change the code to count the time zones, labeling records with no time zone \"Missing\" and records with an empty one \"Unknown\", and show the ten most common. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-3-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+frame["tz"].fillna("Missing").replace("", "Unknown").value_counts().head(10)
+```
+
+###
+
+The counts match the pure Python ones, with the 120 heartbeat records now visible as Missing in sixth place. Giving the two kinds of absence different labels keeps them apart in every later count.
+
+### Exercise 4
+
+Change the code to show, for clicks with an empty time zone and for clicks with a named one, how many have a country code. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-4
+#| echo: false
+learnr2::question(
+  "Change the code to show, for clicks with an empty time zone and for clicks with a named one, how many have a country code. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-4-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+(
+    frame[frame["tz"].notna()]
+    .assign(empty_tz=lambda d: d["tz"] == "", has_country=lambda d: d["c"].notna())
+    .groupby("empty_tz")["has_country"]
+    .agg(["size", "sum"])
+)
+```
+
+###
+
+None of the 521 clicks with an empty time zone has a country, while all 2,919 with a named zone do. The location fields are missing together, so Unknown means the feed could not place the click at all, not that it came from some unlisted zone.
+
+### Exercise 5
+
+Change the code to take the first word of each browser string in the `a` column and show the eight most common first words. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-5
+#| echo: false
+learnr2::question(
+  "Change the code to take the first word of each browser string in the a column and show the eight most common first words. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-5-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+frame["a"].str.split().str[0].value_counts().head(8)
+```
+
+###
+
+The `a` field is the *user agent*, a string each browser or app sends to identify itself, and most begin with a compatibility token such as `Mozilla/5.0`. The third most common, `GoogleMaps/RochesterNY`, with 121 clicks, is no ordinary browser.
+
+### Exercise 6
+
+Change the code to drop clicks with no browser string, add a column, `os`, that is "Windows" when the browser string mentions Windows and "Not Windows" otherwise, and count each value. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-6
+#| echo: false
+learnr2::question(
+  "Change the code to drop clicks with no browser string, add a column, os, that is \"Windows\" when the browser string mentions Windows and \"Not Windows\" otherwise, and count each value. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-6-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows")
+)
+cframe["os"].value_counts()
+```
+
+###
+
+Of the 3,440 clicks, 2,246 came from Windows machines and 1,194 from everything else, so Windows accounts for 65 percent. Searching the user agent for one word is a rough rule, and the chapter calls it a simplification.
+
+### Exercise 7
+
+Change the code to count clicks by time zone and `os`, with one column for each `os` value and the empty zone labeled Unknown, and show the ten time zones with the most clicks. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-7
+#| echo: false
+learnr2::question(
+  "Change the code to count clicks by time zone and os, with one column for each os value and the empty zone labeled Unknown, and show the ten time zones with the most clicks. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-7-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    tz=lambda d: d["tz"].replace("", "Unknown"),
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows"),
+)
+counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+top
+```
+
+###
+
+Grouping by two columns and then turning the second into columns gives one row per zone and one column per system. Pacific/Honolulu and Asia/Tokyo have almost no clicks from outside Windows, 0 of 36 and 2 of 37.
+
+### Exercise 8
+
+Change the code to show the share of clicks from Windows in each of these ten time zones, sorted from lowest to highest. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-8
+#| echo: false
+learnr2::question(
+  "Change the code to show the share of clicks from Windows in each of these ten time zones, sorted from lowest to highest. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-8-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    tz=lambda d: d["tz"].replace("", "Unknown"),
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows"),
+)
+counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+(top["Windows"] / top.sum(axis=1)).sort_values().round(3)
+```
+
+###
+
+Dividing by each zone's total puts large and small zones on the same scale, which raw counts cannot do. America/Denver stands out at the bottom, with only 30.9 percent of its clicks from Windows.
+
+### Exercise 9
+
+Change the code to show the five most common combinations of browser string and city among clicks in the America/Denver time zone. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-9
+#| echo: false
+learnr2::question(
+  "Change the code to show the five most common combinations of browser string and city among clicks in the America/Denver time zone. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-9-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+frame[frame["tz"] == "America/Denver"].value_counts(["a", "cy"]).head(5)
+```
+
+###
+
+All 121 `GoogleMaps/RochesterNY` clicks come from one city, Provo, and they make up most of Denver's 191 clicks. An app named for Rochester, New York, sending 121 clicks in one hour from Provo, Utah, looks like an automated feed reader, not 121 people.
+
+### Exercise 10
+
+Change the code to compare each top zone's Windows share with all clicks against its share after removing the `GoogleMaps/RochesterNY` clicks, sorted by the first share. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: counting-time-zones-with-pandas-10
+#| echo: false
+learnr2::question(
+  "Change the code to compare each top zone's Windows share with all clicks against its share after removing the GoogleMaps/RochesterNY clicks, sorted by the first share. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-10-answer
+#| echo: true
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    tz=lambda d: d["tz"].replace("", "Unknown"),
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows"),
+)
+counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+feed = cframe["a"] == "GoogleMaps/RochesterNY"
+counts_no_feed = cframe[~feed].groupby(["tz", "os"]).size().unstack(fill_value=0).loc[top.index]
+shares = pd.DataFrame({
+    "All clicks": top["Windows"] / top.sum(axis=1),
+    "Without the feed reader": counts_no_feed["Windows"] / counts_no_feed.sum(axis=1),
+}).sort_values("All clicks")
+shares.round(3)
+```
+
+###
+
+Without the feed reader, Denver's Windows share jumps from 30.9 to 84.3 percent, from the lowest of the ten zones to one of the highest. No other zone changes, because the feed reader's clicks were all placed in Denver's zone.
+
+### Exercise 11
+
+Change the code to draw a horizontal bar chart of the two Windows shares for each of the ten zones. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: counting-time-zones-with-pandas-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a horizontal bar chart of the two Windows shares for each of the ten zones. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-11-answer
+#| echo: true
+#| fig-alt: "Horizontal grouped bar chart of the share of clicks from Windows in the ten most common time zones, with and without the GoogleMaps/RochesterNY clicks. The two bars match for every zone except America/Denver, where the second bar is far longer."
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    tz=lambda d: d["tz"].replace("", "Unknown"),
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows"),
+)
+counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+feed = cframe["a"] == "GoogleMaps/RochesterNY"
+counts_no_feed = cframe[~feed].groupby(["tz", "os"]).size().unstack(fill_value=0).loc[top.index]
+shares = pd.DataFrame({
+    "All clicks": top["Windows"] / top.sum(axis=1),
+    "Without the feed reader": counts_no_feed["Windows"] / counts_no_feed.sum(axis=1),
+}).sort_values("All clicks")
+
+shares.plot.barh()
+plt.show()
+```
+
+###
+
+The paired bars agree everywhere except America/Denver, where one automated source decided the zone's ranking. Shares are proportions here, so the axis runs from 0 to 1 rather than in percent.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: counting-time-zones-with-pandas-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, a percent axis, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: counting-time-zones-with-pandas-12-answer
+#| echo: true
+#| fig-alt: "Horizontal grouped bar chart of the percent of clicks from Windows in the ten busiest time zones, with all clicks and without the GoogleMaps/RochesterNY feed reader. The bars match except for America/Denver, which rises from 31 percent to 84 percent when the 121 automated clicks are removed."
+with open("data/example.txt") as f:
+    records = [json.loads(line) for line in f]
+frame = pd.DataFrame(records)
+cframe = frame[frame["a"].notna()].assign(
+    tz=lambda d: d["tz"].replace("", "Unknown"),
+    os=lambda d: np.where(d["a"].str.contains("Windows"), "Windows", "Not Windows"),
+)
+counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+feed = cframe["a"] == "GoogleMaps/RochesterNY"
+counts_no_feed = cframe[~feed].groupby(["tz", "os"]).size().unstack(fill_value=0).loc[top.index]
+shares = pd.DataFrame({
+    "All clicks": top["Windows"] / top.sum(axis=1),
+    "Without the feed reader": counts_no_feed["Windows"] / counts_no_feed.sum(axis=1),
+}).sort_values("All clicks")
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+(shares * 100).plot.barh(ax=ax)
+fig.suptitle("Share of Clicks from Windows in the Ten Busiest Time Zones", fontweight="bold")
+ax.set_title("Dropping 121 automated clicks lifts Denver from 31% to 84% Windows", fontsize=10)
+ax.set_xlabel("Clicks from Windows")
+ax.set_ylabel("Time zone")
+ax.xaxis.set_major_formatter("{x:.0f}%")
+ax.legend(frameon=False, fontsize=8, loc="center right")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: example.txt from Python for Data Analysis, 3rd edition (3,440 clicks, 16 March 2012)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Pacific/Honolulu reaches 100 percent, but on only 36 clicks. In data this small, a handful of busy users or programs can decide a whole zone's result.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: counting-time-zones-with-pandas-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the percent of clicks from Windows in the ten busiest time zones, once for all clicks and once without the GoogleMaps/RochesterNY feed reader. The two bars agree everywhere except Denver, whose share rises from 31 percent to 84 percent when the 121 automated clicks are removed.
+
+###
+
+The chapter's own version of this comparison keeps the feed reader in, so it shows Denver as the least Windows-heavy zone. Looking at who is behind an unusual number is often the most useful step in an analysis.
+
+## Summary
+
+This tutorial covered [Section 13.1: Bitly Data from 1.USA.gov](https://wesmckinney.com/book/data-analysis-examples.html) of Chapter 13 from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You parsed a file of web clicks stored as JSON and counted where the clicks came from, first with plain Python and then with **pandas**, **NumPy**, and **Matplotlib**.
+
+For more, read the [`json` module documentation](https://docs.python.org/3/library/json.html) and the **pandas** guide to [reading JSON](https://pandas.pydata.org/docs/user_guide/io.html#json), which covers files like this one with one record per line.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `bitly-data` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your bitly-data repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/bitly-data/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` ends on two findings: where an hour of clicks on government links came from, and how one automated source distorted a comparison of operating systems. Neither needed more than counting and grouping.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/bitly-data/work.html
+```
+
+###
+
+The chapter presents its datasets as practice material that you can reuse with any of the book's tools. This file still has unexplored fields, such as `u`, the long link each short link pointed to.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "bitly-data")
+```
