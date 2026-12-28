@@ -1,0 +1,1114 @@
+---
+title: "2012 Federal Election Commission Database"
+subtitle: "A million campaign contributions to the 2012 presidential candidates, by occupation, size, and state."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 17
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 13.5: 2012 Federal Election Commission Database](https://wesmckinney.com/book/data-analysis-examples.html#groupby_fec) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will use **[pandas](https://pandas.pydata.org/docs/)** to add party labels to a million campaign contributions, compare what Barack Obama and Mitt Romney raised by occupation and employer, sort donations into size buckets, and map each candidate's share of donations by state. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `fec-donations`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"2012 Federal Election Commission Database"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named fec-donations. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"2012 Federal Election Commission Database\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The Federal Election Commission publishes each campaign's reported contributions, with the donor's name, address, employer, occupation, and amount. The book stays with the 2012 election because the files for later elections grew larger and more complicated than its lesson needs.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+The chapter's last example is the book's final worked analysis, and it uses almost every grouping tool from the chapter on aggregation. Mapping values, pivot tables, binning, and group-wise sums all appear in it.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `fec-donations` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the fec-donations repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+fec-donations $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The book's copy of the 2012 file, `P00000001-ALL.csv`, is 158 MB. This tutorial ships every one of its rows but only the five columns the chapter's analysis uses, compressed to under 5 MB.
+
+## Donations by candidate and occupation
+
+The file records each contribution, but not the candidate's party. This section adds the party, separates contributions from refunds, and compares what each party's donors gave by occupation and employer.
+
+### Exercise 1
+
+Download `fec.csv.xz` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/fec-donations/data/fec.csv.xz` and save it as `data/fec.csv.xz`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-1
+#| echo: false
+learnr2::question(
+  "Download fec.csv.xz from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/fec-donations/data/fec.csv.xz and save it as data/fec.csv.xz. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+fec-donations $ ls data
+fec.csv.xz
+```
+
+###
+
+The `.xz` ending marks a file compressed with the xz format, which **pandas** decompresses on the fly when it reads the file. The book's own repository also offers the data in Parquet, a compressed column-based format, as `fec.parquet`.
+
+### Exercise 2
+
+Add a chunk that reads `data/fec.csv.xz` into a DataFrame called `fec` and prints a summary of its columns with their non-missing counts and types. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/fec.csv.xz into a DataFrame called fec and prints a summary of its columns with their non-missing counts and types. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-2-answer
+#| echo: true
+fec = pd.read_csv("data/fec.csv.xz")
+fec.info()
+```
+
+###
+
+Each of the 1,001,731 rows is one reported contribution, not one donor, so a person who gave ten times appears ten times. The employer is missing for 13,729 rows and the occupation for 8,430.
+
+### Exercise 3
+
+Change the code to list the distinct candidates in alphabetical order. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-3
+#| echo: false
+learnr2::question(
+  "Change the code to list the distinct candidates in alphabetical order. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-3-answer
+#| echo: true
+fec = pd.read_csv("data/fec.csv.xz")
+sorted(fec["cand_nm"].unique())
+```
+
+###
+
+The file covers 13 candidates, the incumbent Barack Obama and twelve challengers who sought the Republican nomination. Nothing in it says which party each one belongs to, so that has to be added from outside knowledge.
+
+### Exercise 4
+
+Change the code to add a `party` column, with Obama as the Democrat and every other candidate as a Republican, as the book does. Count the contributions for each party. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-4
+#| echo: false
+learnr2::question(
+  "Change the code to add a party column, with Obama as the Democrat and every other candidate as a Republican, as the book does. Count the contributions for each party. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-4-answer
+#| echo: true
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .assign(party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"))
+)
+fec["party"].value_counts()
+```
+
+###
+
+Obama alone drew 593,746 contributions, more than all twelve Republicans together. Labeling Gary Johnson a Republican is a simplification the book admits, since he went on to run as the Libertarian Party's candidate.
+
+### Exercise 5
+
+Change the code to count how many amounts are positive and how many are not. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-5
+#| echo: false
+learnr2::question(
+  "Change the code to count how many amounts are positive and how many are not. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-5-answer
+#| echo: true
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .assign(party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"))
+)
+(fec["contb_receipt_amt"] > 0).value_counts()
+```
+
+###
+
+The 10,256 amounts that are not positive are mostly refunds, money a campaign returned, often because a donor gave more than the legal limit. The chapter keeps only the 991,475 positive contributions, and so does every exercise from here on.
+
+### Exercise 6
+
+Change the code to keep only positive contributions and show each candidate's total, in millions of dollars, and number of contributions, sorted from the largest total. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-6
+#| echo: false
+learnr2::question(
+  "Change the code to keep only positive contributions and show each candidate's total, in millions of dollars, and number of contributions, sorted from the largest total. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-6-answer
+#| echo: true
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0")
+    .assign(party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"))
+)
+(
+    fec
+    .groupby("cand_nm")["contb_receipt_amt"]
+    .agg(total=lambda x: x.sum() / 1e6, count="count")
+    .sort_values("total", ascending=False)
+    .round(2)
+)
+```
+
+###
+
+Obama and Romney together raised \$224.22 million, far more than the other eleven candidates combined, which is why the chapter focuses on the two of them. Ron Paul had the second most contributions, 143,161, but they averaged less than \$150 each.
+
+### Exercise 7
+
+Change the code to show the ten most common occupations among the positive contributions. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the ten most common occupations among the positive contributions. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-7-answer
+#| echo: true
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0")
+    .assign(party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"))
+)
+fec["contbr_occupation"].value_counts().head(10)
+```
+
+###
+
+Retirees made 233,990 contributions, far more than any working occupation. Two of the top ten, `INFORMATION REQUESTED` and `INFORMATION REQUESTED PER BEST EFFORTS`, are not occupations at all but two spellings of "not provided".
+
+### Exercise 8
+
+Change the code to relabel the "information requested" occupations as `NOT PROVIDED` and `C.E.O.` as `CEO`. Then total the contributions by occupation and party, and keep the occupations whose donors gave over \$2 million in all. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-8
+#| echo: false
+learnr2::question(
+  "Change the code to relabel the \"information requested\" occupations as NOT PROVIDED and C.E.O. as CEO. Then total the contributions by occupation and party, and keep the occupations whose donors gave over $2 million in all. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-8-answer
+#| echo: true
+occ_mapping = {
+    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+    "INFORMATION REQUESTED": "NOT PROVIDED",
+    "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+    "C.E.O.": "CEO",
+}
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0")
+    .assign(
+        party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"),
+        contbr_occupation=lambda d: d["contbr_occupation"].replace(occ_mapping),
+    )
+)
+by_occupation = fec.pivot_table("contb_receipt_amt", index="contbr_occupation", columns="party", aggfunc="sum")
+by_occupation[by_occupation.sum(axis="columns") > 2_000_000].round(2)
+```
+
+###
+
+A dictionary of replacements changes only the values it names and passes every other occupation through untouched. The table still splits one job in two, though, since `ATTORNEY` and `LAWYER` are separate rows, and lawyers gave Democrats \$3,160,478.87 against \$391,224.32 for Republicans.
+
+### Exercise 9
+
+Change the code to show, for Obama and for Romney separately, the seven occupations whose donors gave each of them the most. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-9
+#| echo: false
+learnr2::question(
+  "Change the code to show, for Obama and for Romney separately, the seven occupations whose donors gave each of them the most. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-9-answer
+#| echo: true
+occ_mapping = {
+    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+    "INFORMATION REQUESTED": "NOT PROVIDED",
+    "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+    "C.E.O.": "CEO",
+}
+(
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .assign(contbr_occupation=lambda d: d["contbr_occupation"].replace(occ_mapping))
+    .groupby(["cand_nm", "contbr_occupation"])["contb_receipt_amt"]
+    .sum()
+    .groupby("cand_nm", group_keys=False)
+    .nlargest(7)
+)
+```
+
+###
+
+Retirees top both lists, but second place differs: attorneys for Obama and donors who gave no occupation for Romney, \$11,396,894.84 of his money. A campaign must make its best effort to collect a donor's occupation and employer, and the Romney campaign more often came back empty-handed.
+
+### Exercise 10
+
+Change the code to do the same for employers, showing each candidate's top ten, after relabeling the "information requested" employers as `NOT PROVIDED` and `SELF` and `SELF EMPLOYED` as `SELF-EMPLOYED`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-10
+#| echo: false
+learnr2::question(
+  "Change the code to do the same for employers, showing each candidate's top ten, after relabeling the \"information requested\" employers as NOT PROVIDED and SELF and SELF EMPLOYED as SELF-EMPLOYED. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-10-answer
+#| echo: true
+emp_mapping = {
+    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+    "INFORMATION REQUESTED": "NOT PROVIDED",
+    "SELF": "SELF-EMPLOYED",
+    "SELF EMPLOYED": "SELF-EMPLOYED",
+}
+(
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .assign(contbr_employer=lambda d: d["contbr_employer"].replace(emp_mapping))
+    .groupby(["cand_nm", "contbr_employer"])["contb_receipt_amt"]
+    .sum()
+    .groupby("cand_nm", group_keys=False)
+    .nlargest(10)
+)
+```
+
+###
+
+Romney's list turns to Wall Street after its first five entries, with Credit Suisse, Morgan Stanley, Goldman Sachs, and Barclays Capital. Obama's only named companies in the top ten are Microsoft and the law firm Sidley Austin, and labels such as `NOT EMPLOYED` and `REFUSED` show how much cleaning is still left.
+
+### Exercise 11
+
+Replace the code with code that draws a horizontal bar chart of the over-\$2 million occupations from Exercise 8, with one bar for each party. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-11
+#| echo: false
+learnr2::question(
+  "Replace the code with code that draws a horizontal bar chart of the over-$2 million occupations from Exercise 8, with one bar for each party. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-11-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of total contributions by occupation, with a Democrat bar and a Republican bar for each of 17 occupations in alphabetical order from the bottom. RETIRED has the longest bars for both parties, and NOT PROVIDED and HOMEMAKER have long Republican bars."
+occ_mapping = {
+    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+    "INFORMATION REQUESTED": "NOT PROVIDED",
+    "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+    "C.E.O.": "CEO",
+}
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0")
+    .assign(
+        party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"),
+        contbr_occupation=lambda d: d["contbr_occupation"].replace(occ_mapping),
+    )
+)
+by_occupation = fec.pivot_table("contb_receipt_amt", index="contbr_occupation", columns="party", aggfunc="sum")
+by_occupation[by_occupation.sum(axis="columns") > 2_000_000].plot.barh()
+plt.show()
+```
+
+###
+
+Alphabetical order hides the ranking, and an axis scaled by 1e7 is hard to read. Sorting the occupations by their total and labeling the axis in millions of dollars would make the comparison much easier.
+
+### Exercise 12
+
+Finish the plot with the occupations sorted by total, a title, a subtitle stating the main finding, an axis in millions of dollars, a legend, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every label. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with the occupations sorted by total, a title, a subtitle stating the main finding, an axis in millions of dollars, a legend, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every label. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: donations-by-candidate-and-occupation-12-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of 2012 presidential contributions in millions of dollars by occupation and party, for the 17 occupations that gave over 2 million dollars, sorted by total. Retirees gave the most to both parties, and homemakers gave Republicans about three times what they gave Democrats."
+occ_mapping = {
+    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+    "INFORMATION REQUESTED": "NOT PROVIDED",
+    "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+    "C.E.O.": "CEO",
+}
+fec = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0")
+    .assign(
+        party=lambda d: np.where(d["cand_nm"] == "Obama, Barack", "Democrat", "Republican"),
+        contbr_occupation=lambda d: d["contbr_occupation"].replace(occ_mapping),
+    )
+)
+by_occupation = fec.pivot_table("contb_receipt_amt", index="contbr_occupation", columns="party", aggfunc="sum") / 1e6
+over_2mm = (
+    by_occupation[by_occupation.sum(axis="columns") > 2]
+    .assign(total=lambda d: d.sum(axis="columns"))
+    .sort_values("total")
+    .drop(columns="total")
+)
+over_2mm.index = over_2mm.index.str.title().str.replace("Ceo", "CEO")
+
+fig, ax = plt.subplots(figsize=(7, 6.5))
+over_2mm.plot.barh(ax=ax, color={"Democrat": "tab:blue", "Republican": "tab:red"}, width=0.8)
+fig.suptitle("2012 Presidential Contributions by Occupation", fontweight="bold")
+ax.set_title("Retirees gave the most to both parties", fontsize=10)
+ax.set_xlabel("Total contributions")
+ax.set_ylabel("")
+ax.xaxis.set_major_formatter("${x:.0f}M")
+ax.legend(title=None, frameon=False, loc="lower right")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="x", alpha=0.3)
+fig.text(0.01, 0.01, "Source: fec.csv.xz from Python for Data Analysis, 3rd edition (FEC, 2012 cycle)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Homemakers gave Republicans \$13.6 million and Democrats \$4.2 million, about three to one, while professors and lawyers leaned heavily the other way. Blue for Democrats and red for Republicans is one of the few cases where a palette does real work, because readers already expect it.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows, for the 17 occupations whose donors gave over \$2 million in 2012, how much went to the Democrat and how much to the Republicans. Retirees gave the most to both parties, and homemakers, executives, and company presidents leaned Republican while attorneys, lawyers, and professors leaned Democratic.
+
+###
+
+The chapter cites a common claim, that attorneys favor Democrats and business executives favor Republicans, and invites the reader to check it in the data. The plot bears it out for the 2012 presidential race, though only for donors who reported an occupation.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add contributions by occupation
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: donations-by-candidate-and-occupation-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add contributions by occupation\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+fec-donations $ git log --oneline -3
+2b8f6c1 Add contributions by occupation
+c07e3d9 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Every total so far adds up contributions, not donors. The chapter suggests combining each person's gifts, matched on name and ZIP code, to separate frequent small givers from people who gave once or twice in large amounts, a refinement this tutorial's five columns leave out.
+
+## Bucketing donations and states
+
+The rest of the chapter compares only Obama and Romney. This section sorts their contributions into size buckets, which turns up some amounts no individual could have given, and then compares their shares of donations state by state.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Keep the positive contributions to Obama and Romney, sort the amounts into buckets with edges at 0, 1, 10, 100, 1,000, 10,000, 100,000, 1 million, and 10 million dollars, and count the contributions per bucket for each candidate. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Keep the positive contributions to Obama and Romney, sort the amounts into buckets with edges at 0, 1, 10, 100, 1,000, 10,000, 100,000, 1 million, and 10 million dollars, and count the contributions per bucket for each candidate. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-1-answer
+#| echo: true
+fec_mrbo = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+)
+bins = [0, 1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000]
+(
+    fec_mrbo
+    .groupby(["cand_nm", pd.cut(fec_mrbo["contb_receipt_amt"], bins)], observed=False)
+    .size()
+    .unstack(level=0)
+)
+```
+
+###
+
+Each bucket includes its upper edge but not its lower one, so `(10, 100]` holds amounts above \$10 up to and including \$100. Obama received 372,280 contributions in that bucket, more than ten times Romney's 31,853, while Romney received more in the \$1,000 to \$10,000 bucket.
+
+### Exercise 2
+
+Change the code to show the contributions to Obama and Romney above \$10,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-2
+#| echo: false
+learnr2::question(
+  "Change the code to show the contributions to Obama and Romney above $10,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-2-answer
+#| echo: true
+fec_mrbo = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+)
+fec_mrbo.query("contb_receipt_amt > 10_000").drop(columns="cand_nm")
+```
+
+###
+
+The seven Obama amounts above \$100,000, six of them filed from Illinois, have no employer or occupation, because they are not gifts from a person. In the full FEC file their contributor is the Obama Victory Fund, a joint fundraising committee passing along many small gifts in one lump.
+
+### Exercise 3
+
+Change the code back to the buckets, and show the share of each bucket's dollars that went to each candidate. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-3
+#| echo: false
+learnr2::question(
+  "Change the code back to the buckets, and show the share of each bucket's dollars that went to each candidate. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-3-answer
+#| echo: true
+fec_mrbo = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+)
+bins = [0, 1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000]
+bucket_sums = (
+    fec_mrbo
+    .groupby(["cand_nm", pd.cut(fec_mrbo["contb_receipt_amt"], bins)], observed=False)["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+)
+bucket_sums.div(bucket_sums.sum(axis="columns"), axis="index").round(3)
+```
+
+###
+
+Obama took 91.1 percent of the dollars given in amounts of \$10 to \$100, but only 44.7 percent of the \$1,000 to \$10,000 bucket, the one bucket Romney won. The top two buckets, which hold only the lump transfers, are 100 percent Obama and say nothing about individual donors.
+
+### Exercise 4
+
+In your own words, what is bucketing a numeric variable?
+
+```{r}
+#| label: bucketing-donations-and-states-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is bucketing a numeric variable?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Bucketing turns a number into a category by sorting each value into one of a set of ranges, such as \$10 to \$100. Each bucket includes its upper edge but not its lower one, and once values are in buckets they can be counted or summed like any other group.
+
+###
+
+Bucketing is also called binning or discretizing, and a histogram is a count of values in equal-width buckets. These buckets grow tenfold each time, which suits amounts that range from under a dollar to millions.
+
+### Exercise 5
+
+Change the code to total the contributions to each candidate by state, with one column per candidate and zero where a candidate got nothing. Keep the states where the two together raised over \$100,000, and show the first ten. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-5
+#| echo: false
+learnr2::question(
+  "Change the code to total the contributions to each candidate by state, with one column per candidate and zero where a candidate got nothing. Keep the states where the two together raised over $100,000, and show the first ten. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-5-answer
+#| echo: true
+totals = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+    .fillna(0)
+    .loc[lambda d: d.sum(axis="columns") > 100_000]
+)
+print(len(totals))
+totals.head(10)
+```
+
+###
+
+California gave Obama \$23.8 million, more than any other state gave either candidate among these ten. The \$100,000 cut keeps 52 codes, more than the 50 states plus the District of Columbia, a hint that some codes are not states.
+
+### Exercise 6
+
+Change the code to turn each state's totals into each candidate's share of that state's money, and show the five codes where Obama's share is lowest and the five where it is highest. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-6
+#| echo: false
+learnr2::question(
+  "Change the code to turn each state's totals into each candidate's share of that state's money, and show the five codes where Obama's share is lowest and the five where it is highest. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-6-answer
+#| echo: true
+totals = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+    .fillna(0)
+    .loc[lambda d: d.sum(axis="columns") > 100_000]
+)
+shares = totals.div(totals.sum(axis="columns"), axis="index").sort_values("Obama, Barack")
+pd.concat([shares.head(), shares.tail()]).round(3)
+```
+
+###
+
+`XX` is not a state: in the full file its contributions have the city "INFO REQUESTED", so it marks an address the Romney campaign never obtained. Among real states, Romney's best was Utah at 87.7 percent, and Obama's was Vermont at 94.7 percent.
+
+### Exercise 7
+
+Change the code to leave out the `XX` code and any contribution above \$10,000, then count the states, plus DC and Puerto Rico, where each candidate raised more than half the money. Show Illinois's shares too. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: bucketing-donations-and-states-7
+#| echo: false
+learnr2::question(
+  "Change the code to leave out the XX code and any contribution above $10,000, then count the states, plus DC and Puerto Rico, where each candidate raised more than half the money. Show Illinois's shares too. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-7-answer
+#| echo: true
+totals = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and contb_receipt_amt <= 10_000 and contbr_st != 'XX'")
+    .query("cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+    .fillna(0)
+    .loc[lambda d: d.sum(axis="columns") > 100_000]
+)
+shares = totals.div(totals.sum(axis="columns"), axis="index")
+print(shares.idxmax(axis="columns").value_counts())
+shares.loc["IL"].round(3)
+```
+
+###
+
+Without the lump transfers, Obama's share in his home state of Illinois is 69.5 percent, a clear lead but no longer one of his largest. Obama leads in 37 places and Romney in 14, since the transfers went only to places Obama led anyway.
+
+### Exercise 8
+
+Change the code to draw a horizontal bar chart of Obama's share of each state's money, from this cleaned data, sorted from lowest to highest. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bucketing-donations-and-states-8
+#| echo: false
+learnr2::question(
+  "Change the code to draw a horizontal bar chart of Obama's share of each state's money, from this cleaned data, sorted from lowest to highest. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-8-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of Obama's share of two-candidate contributions for 51 state codes, sorted. The shortest bar, UT, is near 0.1, the longest, VT, is near 0.95, and most bars pass 0.5."
+totals = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and contb_receipt_amt <= 10_000 and contbr_st != 'XX'")
+    .query("cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+    .fillna(0)
+    .loc[lambda d: d.sum(axis="columns") > 100_000]
+)
+(totals["Obama, Barack"] / totals.sum(axis="columns")).sort_values().plot.barh()
+plt.show()
+```
+
+###
+
+With 51 bars, the state codes overlap at the default size, so the finished plot needs a taller figure. A line at one half would show at a glance which states each candidate led.
+
+### Exercise 9
+
+Finish the plot with a title, a subtitle stating the main finding, a percent axis, a line marking half, a caption naming the source and what was left out, a light grid, and no top or right spines. Make the figure tall enough for every state code. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bucketing-donations-and-states-9
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, a percent axis, a line marking half, a caption naming the source and what was left out, a light grid, and no top or right spines. Make the figure tall enough for every state code. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: bucketing-donations-and-states-9-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of Obama's percent of the money given to Obama or Romney in 2012, for 49 states, DC, and Puerto Rico, sorted, with a dashed line at 50 percent. Obama raised more in 37 of the 51 places, from Utah at the bottom to Vermont at the top."
+totals = (
+    pd.read_csv("data/fec.csv.xz")
+    .query("contb_receipt_amt > 0 and contb_receipt_amt <= 10_000 and contbr_st != 'XX'")
+    .query("cand_nm in ['Obama, Barack', 'Romney, Mitt']")
+    .groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"]
+    .sum()
+    .unstack(level=0)
+    .fillna(0)
+    .loc[lambda d: d.sum(axis="columns") > 100_000]
+)
+obama = (totals["Obama, Barack"] / totals.sum(axis="columns") * 100).sort_values()
+
+fig, ax = plt.subplots(figsize=(7, 10))
+ax.barh(obama.index, obama, color=np.where(obama > 50, "tab:blue", "tab:red"))
+ax.axvline(50, color="gray", linestyle="--", linewidth=0.8)
+ax.margins(y=0.01)
+fig.suptitle("Obama's Share of Obama and Romney Contributions, 2012", fontweight="bold")
+ax.set_title(f"Obama raised more than Romney in {(obama > 50).sum()} of {len(obama)} states and territories", fontsize=10)
+ax.set_xlabel("Obama's share of the two candidates' contributions")
+ax.set_ylabel("")
+ax.xaxis.set_major_formatter("{x:.0f}%")
+ax.tick_params(axis="y", labelsize=8)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="x", alpha=0.3)
+fig.text(0.01, 0.01, "Source: fec.csv.xz from Python for Data Analysis, 3rd edition. Gifts over $10,000, code XX, and\nplaces giving $100,000 or less (ND) left out.", fontsize=8)
+fig.tight_layout(rect=[0, 0.04, 1, 1])
+plt.show()
+```
+
+###
+
+Romney's strongest states were Utah and Idaho, both with large Mormon populations, and he also led in wealthy Connecticut, which is home to many financiers. These are shares of money given, not of votes, so a state where a few donors gave large sums can lean further than its voters did.
+
+### Exercise 10
+
+Describe what this graphic shows.
+
+```{r}
+#| label: bucketing-donations-and-states-10
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows Obama's percent of the money given to either Obama or Romney in each of 49 states, DC, and Puerto Rico, sorted, with a line at half. Obama raised more in 37 of the 51 places, Vermont most of all, while Romney led in 14, with Utah the strongest.
+
+###
+
+The chapter closes the book by observing that, in the ten years after the first edition, Python grew into one of the main languages for data analysis. Its two appendices follow, on advanced **NumPy** and on the IPython system.
+
+## Summary
+
+This tutorial covered [Chapter 13.5: 2012 Federal Election Commission Database](https://wesmckinney.com/book/data-analysis-examples.html#groupby_fec) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You used **pandas** to add party labels to a million campaign contributions, compared what Barack Obama and Mitt Romney raised by occupation and employer, sorted donations into size buckets, and mapped each candidate's share of donations by state.
+
+For more, the [FEC's campaign finance data](https://www.fec.gov/data/) page offers the same kind of contribution records for every election since, and the book's code for this example is in [wesm/pydata-book](https://github.com/wesm/pydata-book).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `fec-donations` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your fec-donations repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/fec-donations/blob/main/work.qmd
+```
+
+###
+
+Your page reads a million rows and applies every cleaning choice in code, from dropping refunds to leaving out the lump transfers. Anyone who disagrees with a choice can change one line and see how the results move.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/fec-donations/work.html
+```
+
+###
+
+Your page shows two findings, that retirees were the largest givers to both parties and that Obama out-raised Romney in most states. Both depend on cleaning steps, merging occupation labels and removing transfers, that a raw count would have missed.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "fec-donations")
+```

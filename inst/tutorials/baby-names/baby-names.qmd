@@ -1,0 +1,1249 @@
+---
+title: "US Baby Names 1880–2010"
+subtitle: "Assembling 131 years of Social Security name records and tracing how American naming changed."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 15
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import tarfile
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 13.3: US Baby Names 1880–2010](https://wesmckinney.com/book/data-analysis-examples.html#baby_names) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will combine 131 yearly files of Social Security baby-name counts into one table with **[pandas](https://pandas.pydata.org/docs/)**, then measure how naming has changed: more varied names, new final letters, and names that crossed from boys to girls. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `baby-names`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"US Baby Names 1880–2010"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named baby-names. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"US Baby Names 1880–2010\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The chapter's last part is a set of worked analyses, each on its own real dataset, that use the tools of the earlier chapters together. The baby-names example is the longest of them, and it leans hardest on grouping and pivot tables.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `tarfile`, `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports tarfile, numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import tarfile
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+**tarfile** is part of Python's standard library, so it needs no install. It reads `.tar` archives, including compressed ones, which is how this tutorial's data arrive.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `baby-names` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the baby-names repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+baby-names $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The names come from the US Social Security Administration, which publishes one file per year of birth on its [baby names page](https://www.ssa.gov/oact/babynames/limits.html). The book's repository keeps the files for 1880 to 2010, the years the chapter analyzes.
+
+## Assembling and summarizing names
+
+The data arrive as 131 separate yearly files. This section reads one, stacks all of them into a single table, adds each name's share of births, and keeps the 1,000 most common names in each year.
+
+### Exercise 1
+
+Download `babynames.tar.xz` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/baby-names/data/babynames.tar.xz` and save it as `data/babynames.tar.xz`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-1
+#| echo: false
+learnr2::question(
+  "Download babynames.tar.xz from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/baby-names/data/babynames.tar.xz and save it as data/babynames.tar.xz. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+baby-names $ ls data
+babynames.tar.xz
+```
+
+###
+
+The archive packs the 131 files `yob1880.txt` to `yob2010.txt`, about 21 MB of text, into under 5 MB. It also holds the agency's `NationalReadMe.pdf`, which says the files were tabulated from Social Security records as of March 7, 2011.
+
+### Exercise 2
+
+Add a chunk that reads the 1880 file, `yob1880.txt`, from the archive into a DataFrame called `names1880`, with the columns `name`, `sex`, and `births`. Print its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads the 1880 file, yob1880.txt, from the archive into a DataFrame called names1880, with the columns name, sex, and births. Print its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-2-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names1880 = pd.read_csv(tar.extractfile("yob1880.txt"), names=["name", "sex", "births"])
+print(names1880.shape)
+names1880.head()
+```
+
+###
+
+Each file is plain comma-separated text with no header row, so the column names have to be supplied. The 1880 file lists 2,000 name and sex pairs, led by Mary with 7,065 births.
+
+### Exercise 3
+
+Change the code to add up the births for each sex in 1880. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-3
+#| echo: false
+learnr2::question(
+  "Change the code to add up the births for each sex in 1880. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-3-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names1880 = pd.read_csv(tar.extractfile("yob1880.txt"), names=["name", "sex", "births"])
+names1880.groupby("sex")["births"].sum()
+```
+
+###
+
+To protect privacy, the agency lists a name only when at least five babies of one sex received it that year. The chapter still treats these sums, 90,993 girls and 110,493 boys, as the year's total births, since the rare names left out add little.
+
+### Exercise 4
+
+Replace the code with code that reads all 131 yearly files, 1880 to 2010, from the archive and stacks them into one DataFrame called `names`, with a `year` column. Print its size and last five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-4
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads all 131 yearly files, 1880 to 2010, from the archive and stacks them into one DataFrame called names, with a year column. Print its size and last five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-4-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+print(names.shape)
+names.tail()
+```
+
+###
+
+Concatenating stacks the 131 frames on top of one another, by row, into 1,690,784 rows. Each file's row numbers start again at 0, so the stacked table is given fresh ones, from 0 to 1,690,783.
+
+### Exercise 5
+
+Change the code to count how many names are listed for each year and sex, with one column per sex, and show the first and last three years. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-5
+#| echo: false
+learnr2::question(
+  "Change the code to count how many names are listed for each year and sex, with one column per sex, and show the first and last three years. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-5-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+counts = names.groupby(["year", "sex"]).size().unstack()
+pd.concat([counts.head(3), counts.tail(3)])
+```
+
+###
+
+The list grew from 2,000 names in 1880 to 33,838 in 2010. Boys had more distinct names than girls in the first years, but by 2010 girls had 19,698 to the boys' 14,140.
+
+### Exercise 6
+
+Change the code to make a table of total births for each year, with one column per sex, and show the last five years. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-6
+#| echo: false
+learnr2::question(
+  "Change the code to make a table of total births for each year, with one column per sex, and show the last five years. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-6-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+names.pivot_table("births", index="year", columns="sex", aggfunc="sum").tail()
+```
+
+###
+
+A pivot table groups rows by one column, here `year`, spreads another, `sex`, across new columns, and summarizes a third, `births`, in each cell. Boys outnumber girls in each of these years, 1,898,382 to 1,759,010 in 2010, or about 108 boys for every 100 girls.
+
+### Exercise 7
+
+Change the code to add a column, `prop`, holding each name's share of all births of that sex in that year, and show the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-7
+#| echo: false
+learnr2::question(
+  "Change the code to add a column, prop, holding each name's share of all births of that sex in that year, and show the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-7-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+names = names.assign(
+    prop=lambda d: d["births"] / d.groupby(["year", "sex"])["births"].transform("sum")
+)
+names.head()
+```
+
+###
+
+Mary's `prop` of 0.077643 means that about 7.8 of every 100 girls born in 1880 were named Mary. Each name is divided by the total for its own year and sex, a group-wise operation that returns one value per row rather than one per group.
+
+### Exercise 8
+
+Change the code to check that the shares add up to one within every year and sex, by showing how many groups there are and the smallest and largest of their sums. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-8
+#| echo: false
+learnr2::question(
+  "Change the code to check that the shares add up to one within every year and sex, by showing how many groups there are and the smallest and largest of their sums. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-8-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+(
+    names
+    .assign(prop=lambda d: d["births"] / d.groupby(["year", "sex"])["births"].transform("sum"))
+    .groupby(["year", "sex"])["prop"]
+    .sum()
+    .agg(["count", "min", "max"])
+)
+```
+
+###
+
+All 262 groups, 131 years times two sexes, sum to 1. A quick check like this, run right after a group operation, catches a share computed over the wrong group before it spoils every later result.
+
+### Exercise 9
+
+Change the code to keep the 1,000 most common names for each year and sex in a DataFrame called `top1000`, keeping the `prop` column, and print its size. Each yearly file is already sorted from most to least common. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-9
+#| echo: false
+learnr2::question(
+  "Change the code to keep the 1,000 most common names for each year and sex in a DataFrame called top1000, keeping the prop column, and print its size. Each yearly file is already sorted from most to least common. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-9-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+top1000 = (
+    names
+    .assign(prop=lambda d: d["births"] / d.groupby(["year", "sex"])["births"].transform("sum"))
+    .groupby(["year", "sex"])
+    .head(1000)
+)
+top1000.shape
+```
+
+###
+
+`top1000` has 261,877 rows rather than 262,000, because three groups list fewer than 1,000 names: girls in 1880 and 1881 and boys in 1881. The agency's README says each file breaks ties in births alphabetically, so taking the first 1,000 rows of each group gives a cut that does not depend on how a sort orders equal values.
+
+### Exercise 10
+
+Replace the code with code that draws a line plot of total births by year, with one line for each sex, from the full `names` data. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: assembling-and-summarizing-names-10
+#| echo: false
+learnr2::question(
+  "Replace the code with code that draws a line plot of total births by year, with one line for each sex, from the full names data. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-10-answer
+#| echo: true
+#| fig-alt: "Line plot of total births by year from 1880 to 2010, one line for F and one for M. Both lines start low, jump steeply in the 1910s, and peak in the late 1950s, and the F line sits above the M line until the late 1930s."
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+names.pivot_table("births", index="year", columns="sex", aggfunc="sum").plot()
+plt.show()
+```
+
+###
+
+Two things look odd. Recorded births jump steeply in the 1910s, and for decades the girls' line sits above the boys', the reverse of the ratio at birth seen in recent years.
+
+### Exercise 11
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: assembling-and-summarizing-names-11
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: assembling-and-summarizing-names-11-answer
+#| echo: true
+#| fig-alt: "Line plot of recorded births in millions by year from 1880 to 2010, one line for girls and one for boys. Girls outnumber boys every year from 1883 to 1936, and boys outnumber girls every year from 1937 on."
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+total_births = names.pivot_table("births", index="year", columns="sex", aggfunc="sum") / 1e6
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(total_births.index, total_births["F"], label="Girls")
+ax.plot(total_births.index, total_births["M"], label="Boys")
+fig.suptitle("Recorded US Births by Sex, 1880 to 2010", fontweight="bold")
+ax.set_title("Girls outnumber boys every year from 1883 to 1936, and boys every year since 1937", fontsize=10)
+ax.set_xlabel("Year of birth")
+ax.set_ylabel("Recorded births (millions)")
+ax.yaxis.set_major_formatter("{x:.1f}")
+ax.legend(frameon=False, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: babynames.tar.xz from Python for Data Analysis, 3rd edition (SSA, 1880 to 2010)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The files count only people who have a Social Security number, and the first numbers were issued in 1936, so someone born earlier appears only if they applied for one later in life. The early years are therefore a record of survivors who applied, not of all births, which is why the totals before 1937 look so strange.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: assembling-and-summarizing-names-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows recorded US births for girls and boys each year from 1880 to 2010. Births climb steeply in the 1910s and peak in the late 1950s, and girls outnumber boys every year from 1883 to 1936, while boys outnumber girls every year since 1937.
+
+###
+
+The agency's files are a standard source for name research, and the same data ship with the **[babynames](https://cran.r-project.org/package=babynames)** package for R. Hadley Wickham, whose use of the data the chapter mentions, wrote that package.
+
+### Exercise 13
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add total births by sex
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: assembling-and-summarizing-names-13
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add total births by sex\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+baby-names $ git log --oneline -3
+5d1e8a2 Add total births by sex
+a93c4f7 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+The chapter lists many questions the data can answer, such as how a name's rank changes, which names rose or fell fastest, and how length, spelling, and first and last letters shift. The next section takes up three of them.
+
+## Analyzing naming trends
+
+With the full table and the top 1,000 in hand, this section measures how American naming changed. It tracks a few famous names, counts how spread out parents' choices are, follows boys' final letters, and ends with a group of names that moved from boys to girls.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. From the top 1,000 names, make a table of births per year with one column per name, and show John, Harry, Mary, and Marilyn for every tenth year from 1880. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. From the top 1,000 names, make a table of births per year with one column per name, and show John, Harry, Mary, and Marilyn for every tenth year from 1880. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-1-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+(
+    names
+    .groupby(["year", "sex"])
+    .head(1000)
+    .pivot_table("births", index="year", columns="name", aggfunc="sum")
+    [["John", "Harry", "Mary", "Marilyn"]]
+    .loc[::10]
+)
+```
+
+###
+
+All four names fade after the middle of the century, with Mary falling from 51,646 births in 1960 to 2,826 in 2010. Mary's 7,092 in 1880 is not the 7,065 girls seen earlier, because this table adds the 27 boys named Mary that year.
+
+### Exercise 2
+
+Change the code to show, for every tenth year from 1880, the share of each sex's births that went to a name in that year's top 1,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-2
+#| echo: false
+learnr2::question(
+  "Change the code to show, for every tenth year from 1880, the share of each sex's births that went to a name in that year's top 1,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-2-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+(
+    names
+    .assign(prop=lambda d: d["births"] / d.groupby(["year", "sex"])["births"].transform("sum"))
+    .groupby(["year", "sex"])
+    .head(1000)
+    .pivot_table("prop", index="year", columns="sex", aggfunc="sum")
+    .loc[::10]
+)
+```
+
+###
+
+The top 1,000 names covered 99.7 percent of boys born in 1880 but 84.3 percent in 2010, and only 73.7 percent of girls. So John and Mary did not just lose ground to other popular names, because more and more babies got a name outside the most common thousand.
+
+### Exercise 3
+
+Change the code to count the names, starting from the most common, needed to cover half of all boys born in 2010. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-3
+#| echo: false
+learnr2::question(
+  "Change the code to count the names, starting from the most common, needed to cover half of all boys born in 2010. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-3-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+boys_2010 = (
+    names
+    .query("year == 2010 and sex == 'M'")
+    .assign(prop=lambda d: d["births"] / d["births"].sum())
+)
+boys_2010["prop"].cumsum().searchsorted(0.5) + 1
+```
+
+###
+
+It takes 117 names, from Jacob down, to cover half of the boys born in 2010. The running total of shares is sorted, so a binary search finds where it first passes one half, and one is added because positions count from zero.
+
+### Exercise 4
+
+Change the code to make the same count for every year and sex, as a table with one column per sex, and show every tenth year from 1880. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-4
+#| echo: false
+learnr2::question(
+  "Change the code to make the same count for every year and sex, as a table with one column per sex, and show every tenth year from 1880. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-4-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+(
+    names
+    .assign(prop=lambda d: d["births"] / d.groupby(["year", "sex"])["births"].transform("sum"))
+    .groupby(["year", "sex"])["prop"]
+    .agg(lambda p: p.cumsum().searchsorted(0.5) + 1)
+    .unstack()
+    .loc[::10]
+)
+```
+
+###
+
+The number of names needed to cover half of a year's babies is a measure of naming diversity, since the more names it takes, the more spread out parents' choices are. Girls' names are more diverse in every year, and both counts climb steeply after 1980, reaching 246 for girls and 117 for boys in 2010.
+
+### Exercise 5
+
+In your own words, what is the half-of-births count a measure of?
+
+```{r}
+#| label: analyzing-naming-trends-5
+#| echo: false
+learnr2::question(
+  "In your own words, what is the half-of-births count a measure of?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It measures naming diversity. It is the number of the most popular names, taken in order, that together cover half of the babies of one sex in a year, so a larger count means parents spread their choices over more names.
+
+###
+
+The chapter leaves open what drives the rise in diversity and suggests one place to look, the growth in alternative spellings of the same name. Counting distinct names that sound alike, such as Aiden, Aidan, and Ayden, would be one way to test it.
+
+### Exercise 6
+
+Change the code to find, from the full data, the share of each sex's births whose name ends in each letter, for 1910, 1960, and 2010. Show the rows for the letters a, d, e, n, and y. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-6
+#| echo: false
+learnr2::question(
+  "Change the code to find, from the full data, the share of each sex's births whose name ends in each letter, for 1910, 1960, and 2010. Show the rows for the letters a, d, e, n, and y. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-6-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+letters = (
+    names
+    .query("year in [1910, 1960, 2010]")
+    .assign(last_letter=lambda d: d["name"].str[-1])
+    .pivot_table("births", index="last_letter", columns=["sex", "year"], aggfunc="sum")
+)
+(letters / letters.sum()).loc[["a", "d", "e", "n", "y"]].round(3)
+```
+
+###
+
+In 2007 Laura Wattenberg, who studies baby names, noticed that the final letters of boys' names had changed sharply over the past century. Here the share of boys whose names end in n rose from 14.3 percent in 1910 to 36.3 percent in 2010, while girls' names ending in a kept growing, from 27.3 to 38.1 percent.
+
+### Exercise 7
+
+Change the code to follow the shares of boys whose names end in d, n, or y over every year, and show every tenth year from 1880. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-7
+#| echo: false
+learnr2::question(
+  "Change the code to follow the shares of boys whose names end in d, n, or y over every year, and show every tenth year from 1880. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-7-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+letters = (
+    names
+    .query("sex == 'M'")
+    .assign(last_letter=lambda d: d["name"].str[-1])
+    .pivot_table("births", index="last_letter", columns="year", aggfunc="sum")
+)
+(letters / letters.sum()).loc[["d", "n", "y"]].T.loc[::10].round(3)
+```
+
+###
+
+Names ending in d, such as David and Richard, peaked around 1940 and then faded to 2.3 percent of boys by 2010. Names ending in n were roughly flat until 1960 and then more than doubled, so by 2010 more than one boy in three had a name ending in n.
+
+### Exercise 8
+
+Change the code to list the distinct names in the top 1,000 that contain "Lesl", with the total births for each across all years. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-8
+#| echo: false
+learnr2::question(
+  "Change the code to list the distinct names in the top 1,000 that contain \"Lesl\", with the total births for each across all years. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-8-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+(
+    names
+    .groupby(["year", "sex"])
+    .head(1000)
+    .query("name.str.contains('Lesl')")
+    .groupby("name")["births"]
+    .sum()
+)
+```
+
+###
+
+Five spellings reach the top 1,000 in some year, and Leslie dominates with 370,429 births. The chapter uses this family to look for names that moved from one sex to the other over time.
+
+### Exercise 9
+
+Change the code to show, for every tenth year from 1880, the share of births to these five names that were girls and the share that were boys, still using the top 1,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-9
+#| echo: false
+learnr2::question(
+  "Change the code to show, for every tenth year from 1880, the share of births to these five names that were girls and the share that were boys, still using the top 1,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-9-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+lesley = (
+    names
+    .groupby(["year", "sex"])
+    .head(1000)
+    .query("name in ['Leslee', 'Lesley', 'Lesli', 'Leslie', 'Lesly']")
+    .pivot_table("births", index="year", columns="sex", aggfunc="sum")
+)
+lesley.div(lesley.sum(axis="columns"), axis="index").loc[::10].round(3)
+```
+
+###
+
+The names flip from about 90 percent boys before 1940 to a majority of girls by 1950. In 2000 and 2010, though, boys show `NaN`, as if no boy were named Leslie at all, which is suspicious.
+
+### Exercise 10
+
+Change the code to compute the same shares from the full data instead of the top 1,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: analyzing-naming-trends-10
+#| echo: false
+learnr2::question(
+  "Change the code to compute the same shares from the full data instead of the top 1,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-10-answer
+#| echo: true
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+lesley = (
+    names
+    .query("name in ['Leslee', 'Lesley', 'Lesli', 'Leslie', 'Lesly']")
+    .pivot_table("births", index="year", columns="sex", aggfunc="sum")
+)
+lesley.div(lesley.sum(axis="columns"), axis="index").loc[::10].round(3)
+```
+
+###
+
+The boys never vanished: they still make up 3.2 percent of these births in 2000 and 2.2 percent in 2010. They had only fallen below the top 1,000 cut, a reminder that a subset chosen for convenience can turn small numbers into missing ones.
+
+### Exercise 11
+
+Change the code to draw a line plot of the girls' share of these births in every year, from the full data. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: analyzing-naming-trends-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a line plot of the girls' share of these births in every year, from the full data. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the share of Lesley-like births that were girls, by year from 1880 to 2010. The share stays near 0.1 until about 1940, rises steeply through the 1940s and 1950s, and levels off near 1 after 1980."
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+lesley = (
+    names
+    .query("name in ['Leslee', 'Lesley', 'Lesli', 'Leslie', 'Lesly']")
+    .pivot_table("births", index="year", columns="sex", aggfunc="sum")
+)
+lesley.div(lesley.sum(axis="columns"), axis="index")["F"].plot()
+plt.show()
+```
+
+###
+
+The share hovers near 0.1 for sixty years and then climbs steeply, from 0.171 in 1940 to 0.551 in 1950. After 1980 it creeps toward 1 but never reaches it.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, a percent axis, axis labels, a line marking half, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: analyzing-naming-trends-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, a percent axis, axis labels, a line marking half, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: analyzing-naming-trends-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the percent of babies named Leslie, Lesley, Leslee, Lesli, or Lesly who were girls, by year from 1880 to 2010, with a dashed line at 50 percent. The share passes 50 percent in 1946 and reaches about 98 percent by 2010."
+with tarfile.open("data/babynames.tar.xz") as tar:
+    names = pd.concat(
+        [
+            pd.read_csv(tar.extractfile(f"yob{year}.txt"), names=["name", "sex", "births"])
+            .assign(year=year)
+            for year in range(1880, 2011)
+        ],
+        ignore_index=True,
+    )
+lesley = (
+    names
+    .query("name in ['Leslee', 'Lesley', 'Lesli', 'Leslie', 'Lesly']")
+    .pivot_table("births", index="year", columns="sex", aggfunc="sum")
+)
+girls = lesley["F"] / lesley.sum(axis="columns") * 100
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(girls.index, girls)
+ax.axhline(50, color="gray", linestyle="--", linewidth=0.8)
+fig.suptitle("Girls' Share of Babies Named Leslie and Its Spellings", fontweight="bold")
+ax.set_title(f"Girls passed half of these births in 1946 and made up {girls.loc[2010]:.0f}% by 2010", fontsize=10)
+ax.set_xlabel("Year of birth")
+ax.set_ylabel("Share of births that were girls")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: babynames.tar.xz from Python for Data Analysis, 3rd edition (SSA, 1880 to 2010)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Girls' share first topped half in 1946 and never fell back below the dashed line. A name can change sex within a generation, so a first name alone is a weak guide to a person's sex.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: analyzing-naming-trends-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the percent of babies named Leslie or one of its four other spellings who were girls, for each year from 1880 to 2010. The share stays near 10 percent until about 1940, passes half in 1946, and reaches about 98 percent by 2010.
+
+###
+
+Leslie is one of several names that moved from boys to girls in the twentieth century. The same steps, a filter on a name pattern and a pivot by year and sex, work for any other name you want to trace.
+
+## Summary
+
+This tutorial covered [Chapter 13.3: US Baby Names 1880–2010](https://wesmckinney.com/book/data-analysis-examples.html#baby_names) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You combined 131 yearly files of Social Security baby-name counts into one table with **pandas**, then measured how naming has changed: more varied names, new final letters, and names that crossed from boys to girls.
+
+For more, browse the agency's own [baby names site](https://www.ssa.gov/oact/babynames/limits.html), which carries the files up to the most recent year, and see the book's code for this example in [wesm/pydata-book](https://github.com/wesm/pydata-book).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `baby-names` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your baby-names repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/baby-names/blob/main/work.qmd
+```
+
+###
+
+Your page rebuilds a 1.7-million-row table from 131 raw files on every render, so anyone with the archive can check each number on it. That is the advantage of reading the agency's files as published rather than a cleaned copy.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/baby-names/work.html
+```
+
+###
+
+Your page shows two findings, that the early records reverse the usual balance of boys and girls and that the Leslie names moved almost entirely to girls within about forty years. Both came from the same few operations, grouping, pivoting, and dividing by a group total.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "baby-names")
+```

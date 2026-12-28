@@ -1,0 +1,1157 @@
+---
+title: "USDA Food Database"
+subtitle: "Turning nested JSON food records into tables and comparing nutrients across food groups."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 16
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import gzip
+import json
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 13.4: USDA Food Database](https://wesmckinney.com/book/data-analysis-examples.html#prep_example) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will turn a file of nested JSON food records into tidy tables with **[pandas](https://pandas.pydata.org/docs/)**, clean up its missing values and duplicates, and compare zinc and other nutrients across food groups. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `usda-food`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"USDA Food Database"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named usda-food. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"USDA Food Database\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The chapter's food example is about wrangling more than analysis. Most of its steps turn records nested inside records into flat tables that **pandas** can group and summarize.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `gzip`, `json`, `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports gzip, json, numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import gzip
+import json
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+**gzip** and **json** come with Python, so they need no install. **json** turns a JSON array into a Python list and a JSON object into a dictionary, the two structures this tutorial takes apart.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `usda-food` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the usda-food repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+usda-food $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The book's file is a JSON version of the US Department of Agriculture's food nutrient database, made by the programmer Ashley Williams. The department now publishes its nutrient data through [FoodData Central](https://fdc.nal.usda.gov/).
+
+## From JSON to tables
+
+Each food in the file is a nested record, with lists of nutrients and portions inside it. This section reads the records, builds a table of food information and a long table of nutrient measurements, and finds the problems hiding in both.
+
+### Exercise 1
+
+Download `database.json.gz` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/usda-food/data/database.json.gz` and save it as `data/database.json.gz`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: from-json-to-tables-1
+#| echo: false
+learnr2::question(
+  "Download database.json.gz from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/usda-food/data/database.json.gz and save it as data/database.json.gz. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+usda-food $ ls data
+database.json.gz
+```
+
+###
+
+The book's `database.json` is 31 MB, and compressed with gzip it is 1.5 MB. JSON shrinks this much because every record repeats the same keys, such as `"value"`, `"units"`, and `"description"`.
+
+### Exercise 2
+
+Add a chunk that reads `data/database.json.gz` into a Python list called `db`. Print how many records it holds and the keys of the first record. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/database.json.gz into a Python list called db. Print how many records it holds and the keys of the first record. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-2-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+print(len(db))
+db[0].keys()
+```
+
+###
+
+`db` holds 6,636 foods, each a dictionary with the same seven keys. Two of them, `portions` and `nutrients`, hold lists of further dictionaries, which is what makes the data nested.
+
+### Exercise 3
+
+Change the code to print the first food's description, and to show its nutrients as a DataFrame, first seven rows only. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-3
+#| echo: false
+learnr2::question(
+  "Change the code to print the first food's description, and to show its nutrients as a DataFrame, first seven rows only. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-3-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+print(db[0]["description"])
+pd.DataFrame(db[0]["nutrients"]).head(7)
+```
+
+###
+
+A list of dictionaries with the same keys becomes a DataFrame directly, one row per dictionary and one column per key. Protein, fat, carbohydrate, ash, and water add up to 100.00 g for this cheese, so the values are measured per 100 grams of food.
+
+### Exercise 4
+
+Change the code to count how many nutrients each food lists, and show summary statistics for those counts. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-4
+#| echo: false
+learnr2::question(
+  "Change the code to count how many nutrients each food lists, and show summary statistics for those counts. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-4-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+pd.Series([len(food["nutrients"]) for food in db]).describe()
+```
+
+###
+
+A typical food lists about 55 nutrients, but one lists 8 and another 270. Foods measured in different detail are normal in a nutrient database, though a count far above the rest deserves a closer look.
+
+### Exercise 5
+
+Replace the code with code that builds a DataFrame called `info` holding each food's description, group, id, and manufacturer, and prints a summary of its columns with their non-missing counts and types. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-5
+#| echo: false
+learnr2::question(
+  "Replace the code with code that builds a DataFrame called info holding each food's description, group, id, and manufacturer, and prints a summary of its columns with their non-missing counts and types. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-5-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+info.info()
+```
+
+###
+
+Naming the columns when building a DataFrame from a list of dictionaries keeps only those keys and leaves the nested lists behind. The summary says `manufacturer` is missing for 6,636 − 5,195 = 1,441 foods, but that count turns out to be too low.
+
+### Exercise 6
+
+Change the code to show the five most common values of `manufacturer`, counting missing values too. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-6
+#| echo: false
+learnr2::question(
+  "Change the code to show the five most common values of manufacturer, counting missing values too. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-6-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+info["manufacturer"].value_counts(dropna=False).head()
+```
+
+###
+
+The most common manufacturer is an empty string, for 4,132 foods, so the manufacturer is missing in two forms, empty and null. Only 6,636 − 4,132 − 1,441 = 1,063 foods actually name a maker, led by Campbell Soup with 203.
+
+### Exercise 7
+
+Change the code to count the foods in each food group and show the ten largest groups. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-7
+#| echo: false
+learnr2::question(
+  "Change the code to count the foods in each food group and show the ten largest groups. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-7-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+info["group"].value_counts().head(10)
+```
+
+###
+
+Vegetables lead with 812 foods, and beef comes second with 618, so meats take several of the top ten places. The groups mix raw ingredients with prepared foods, such as fast foods and breakfast cereals.
+
+### Exercise 8
+
+Replace the code with code that builds a long DataFrame called `nutrients`, with one row for each nutrient of each food and a column holding the food's `id`. Print its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-8
+#| echo: false
+learnr2::question(
+  "Replace the code with code that builds a long DataFrame called nutrients, with one row for each nutrient of each food and a column holding the food's id. Print its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-8-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+nutrients = pd.DataFrame(
+    [nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]]
+)
+print(nutrients.shape)
+nutrients.head()
+```
+
+###
+
+`nutrients` is a long table: each of its 389,355 rows is one measurement, of one nutrient in one food, rather than one row per food with a column per nutrient. Foods that list different nutrients fit easily, since a nutrient a food lacks is simply a row that is not there.
+
+### Exercise 9
+
+In your own words, what is a long table?
+
+```{r}
+#| label: from-json-to-tables-9
+#| echo: false
+learnr2::question(
+  "In your own words, what is a long table?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A long table stores one measurement per row, here one nutrient of one food, with columns saying which food, which nutrient, and the value. Foods that record different nutrients simply have different numbers of rows, instead of a wide table full of empty cells.
+
+###
+
+The chapter builds the same table differently, by making a small DataFrame from each food's nutrient list and stacking all 6,636 of them. Building one list of dictionaries first and converting it once gives the same rows several times faster.
+
+### Exercise 10
+
+Change the code to count the rows of `nutrients` that exactly repeat an earlier row. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-10
+#| echo: false
+learnr2::question(
+  "Change the code to count the rows of nutrients that exactly repeat an earlier row. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-10-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+nutrients = pd.DataFrame(
+    [nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]]
+)
+nutrients.duplicated().sum()
+```
+
+###
+
+14,179 rows repeat an earlier one in every column, the same food, nutrient, unit, and value. The chapter simply drops them, but first it is worth knowing where they come from.
+
+### Exercise 11
+
+Change the code to find the foods that have at least one repeated nutrient row, and count those foods by food group. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: from-json-to-tables-11
+#| echo: false
+learnr2::question(
+  "Change the code to find the foods that have at least one repeated nutrient row, and count those foods by food group. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-11-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+nutrients = pd.DataFrame(
+    [nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]]
+)
+repeated_ids = nutrients.loc[nutrients.duplicated(), "id"].unique()
+info.loc[info["id"].isin(repeated_ids), "group"].value_counts()
+```
+
+###
+
+All the repeats belong to just 122 foods, and all but eight of those are dairy foods or spices and herbs. Errors that cluster in a few food groups point to a problem in how part of the file was built, not to random typos.
+
+### Exercise 12
+
+Replace the code with code that draws a horizontal bar chart of the share of foods in each food group that name a manufacturer, treating empty strings as missing. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: from-json-to-tables-12
+#| echo: false
+learnr2::question(
+  "Replace the code with code that draws a horizontal bar chart of the share of foods in each food group that name a manufacturer, treating empty strings as missing. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-12-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of the share of foods naming a manufacturer, for 25 food groups, sorted. Breakfast Cereals has the longest bar, above 0.7, and eleven groups have no bar at all."
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+(
+    info
+    .assign(has_maker=info["manufacturer"].fillna("").ne(""))
+    .groupby("group")["has_maker"]
+    .mean()
+    .sort_values()
+    .plot.barh()
+)
+plt.show()
+```
+
+###
+
+Breakfast cereals, fast foods, and soups are the groups most likely to name a maker, while many groups name none at all. A generic food such as raw kale has no manufacturer, so here a missing value carries meaning.
+
+### Exercise 13
+
+Finish the plot with a title, a subtitle stating the main finding, a percent axis, readable labels, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every group name. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: from-json-to-tables-13
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, a percent axis, readable labels, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every group name. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: from-json-to-tables-13-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of the percent of foods that name a manufacturer, for 25 USDA food groups. Only 1,063 of 6,636 foods name one, led by Breakfast Cereals at about 72 percent, and 11 groups name none."
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+has_maker = info["manufacturer"].fillna("").ne("")
+share = has_maker.groupby(info["group"]).mean().mul(100).sort_values()
+
+fig, ax = plt.subplots(figsize=(7, 6.5))
+ax.barh(share.index, share)
+fig.suptitle("Foods Naming a Manufacturer, by USDA Food Group", fontweight="bold")
+ax.set_title(f"Only {has_maker.sum():,} of {len(info):,} foods name a maker", fontsize=10)
+ax.set_xlabel("Foods that name a manufacturer")
+ax.set_ylabel("")
+ax.xaxis.set_major_formatter("{x:.0f}%")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="x", alpha=0.3)
+fig.text(0.01, 0.01, "Source: database.json.gz from Python for Data Analysis, 3rd edition (6,636 foods)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Eleven of the 25 groups, including beef, pork, poultry, and fruits, name no manufacturer at all. The named makers sit in the groups of packaged, brand-name foods, where the database lists products such as particular cereals and soups.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: from-json-to-tables-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows, for each of 25 USDA food groups, the percent of its foods that name a manufacturer. Only 1,063 of 6,636 foods name one, breakfast cereals lead at about 72 percent, and eleven groups, such as beef, pork, and fruits, name none.
+
+###
+
+A value that is missing in two different forms, here an empty string and a null, is a common trap in JSON data. Counting missing values before and after treating empty strings as missing is a quick way to catch it.
+
+### Exercise 15
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add USDA food tables
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: from-json-to-tables-15
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add USDA food tables\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+usda-food $ git log --oneline -3
+7c2b9e4 Add USDA food tables
+e41d0a8 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+The two tables share the food `id`, the key that links each nutrient measurement back to its food. Joining them on that key gives one table that can be grouped by food group and nutrient at once.
+
+## Nutrients by food group
+
+With duplicates removed and the two tables joined, the nutrient values can be compared across food groups. This section checks the units, compares median zinc across groups, and finds the food richest in each nutrient.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Drop the repeated rows from the long nutrients table, rename its columns to `nutrient` and `nutgroup`, rename the food columns to `food` and `fgroup`, and join the two tables on `id` into `ndata`. Print its size and row 30,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Drop the repeated rows from the long nutrients table, rename its columns to nutrient and nutgroup, rename the food columns to food and fgroup, and join the two tables on id into ndata. Print its size and row 30,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-1-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+print(ndata.shape)
+ndata.iloc[30000]
+```
+
+###
+
+The renaming matters because both tables have a `description` and a `group` column, which mean different things in each. The join copies each food's name and group onto every one of its nutrient rows, so row 30,000 is the glycine in a canned tomato bisque.
+
+### Exercise 2
+
+Change the code to find any nutrient that is recorded in more than one unit. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-2
+#| echo: false
+learnr2::question(
+  "Change the code to find any nutrient that is recorded in more than one unit. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-2-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+ndata.groupby("nutrient")["units"].unique().loc[lambda s: s.str.len() > 1]
+```
+
+###
+
+Energy is listed twice for each food, once in kilocalories and once in kilojoules, and one kilocalorie is 4.184 kilojoules. A summary of the `Energy` rows by nutrient name alone would mix the two units into meaningless numbers.
+
+### Exercise 3
+
+Change the code to show the median energy in kilocalories for each food group, for the five groups with the highest medians. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-3
+#| echo: false
+learnr2::question(
+  "Change the code to show the median energy in kilocalories for each food group, for the five groups with the highest medians. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-3-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+(
+    ndata
+    .query("nutrient == 'Energy' and units == 'kcal'")
+    .groupby("fgroup")["value"]
+    .median()
+    .nlargest(5)
+)
+```
+
+###
+
+Nuts and seeds edge out fats and oils, 571.5 to 564.0 kilocalories per 100 grams, because both are mostly fat. These medians compare foods by weight, not by the portion a person would eat.
+
+### Exercise 4
+
+Change the code to show the median, mean, and number of foods for zinc in each food group, sorted by the median. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-4
+#| echo: false
+learnr2::question(
+  "Change the code to show the median, mean, and number of foods for zinc in each food group, sorted by the median. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-4-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+(
+    ndata
+    .query("nutrient == 'Zinc, Zn'")
+    .groupby("fgroup")["value"]
+    .agg(["median", "mean", "count"])
+    .sort_values("median")
+    .round(2)
+)
+```
+
+###
+
+Beef has the highest median zinc, 5.39 mg per 100 g, and fats and oils the lowest, 0.02 mg. For fish and shellfish the mean, 2.92 mg, is more than four times the median of 0.67 mg, a sign that a few foods have very high values.
+
+### Exercise 5
+
+Change the code to show the five foods with the most zinc, with their values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-5
+#| echo: false
+learnr2::question(
+  "Change the code to show the five foods with the most zinc, with their values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-5-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+(
+    ndata
+    .query("nutrient == 'Zinc, Zn'")
+    .nlargest(5, "value")
+    [["value", "food"]]
+)
+```
+
+###
+
+Four of the top five are eastern oysters, at up to 90.95 mg per 100 g, which explains why the fish and shellfish mean sits so far above its median. The median ignores such extremes, so it is the better summary of a typical food in each group.
+
+### Exercise 6
+
+Change the code to find, for every nutrient, the food with the highest value, and show the results for the amino acids, with food names cut to 50 characters. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-6
+#| echo: false
+learnr2::question(
+  "Change the code to find, for every nutrient, the food with the highest value, and show the results for the amino acids, with food names cut to 50 characters. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-6-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+max_foods = (
+    ndata
+    .loc[ndata.groupby(["nutgroup", "nutrient"])["value"].idxmax()]
+    .set_index(["nutgroup", "nutrient"])
+    .assign(food=lambda d: d["food"].str[:50])
+    [["value", "food"]]
+)
+max_foods.loc["Amino Acids"]
+```
+
+###
+
+For each group of rows sharing a nutrient, the code finds the position of the largest value and pulls out that whole row. Soy protein isolate tops nine of the 19 amino acids, and dry gelatin powder three, because a purified protein is almost nothing but amino acids.
+
+### Exercise 7
+
+Change the code to show the same results for the minerals, the nutrient group called Elements. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: nutrients-by-food-group-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the same results for the minerals, the nutrient group called Elements. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-7-answer
+#| echo: true
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+max_foods = (
+    ndata
+    .loc[ndata.groupby(["nutgroup", "nutrient"])["value"].idxmax()]
+    .set_index(["nutgroup", "nutrient"])
+    .assign(food=lambda d: d["food"].str[:50])
+    [["value", "food"]]
+)
+max_foods.loc["Elements"]
+```
+
+###
+
+Leavening agents such as baking soda and baking powder hold four of the eleven records, because they are concentrated minerals eaten a pinch at a time. Ranking foods per 100 grams favors powders and dried foods, so the eastern oyster's place at the top of zinc is the more surprising result.
+
+### Exercise 8
+
+Replace the code with code that draws a horizontal bar chart of the median zinc in each food group, sorted from lowest to highest. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: nutrients-by-food-group-8
+#| echo: false
+learnr2::question(
+  "Replace the code with code that draws a horizontal bar chart of the median zinc in each food group, sorted from lowest to highest. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-8-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of median zinc by food group for 25 groups, sorted. Beef Products has the longest bar, a little above 5, followed by lamb, veal, and game and by nuts and seeds, while fats and oils and beverages have the shortest bars."
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+(
+    ndata
+    .query("nutrient == 'Zinc, Zn'")
+    .groupby("fgroup")["value"]
+    .median()
+    .sort_values()
+    .plot.barh()
+)
+plt.show()
+```
+
+###
+
+The meats cluster near the top, with beef, lamb, veal and game, poultry, and pork all above 2 mg. Breakfast cereals rank high too, since many of them are fortified with added minerals.
+
+### Exercise 9
+
+Finish the plot with a title, a subtitle stating the main finding, an axis label with units, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every group name. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: nutrients-by-food-group-9
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, an axis label with units, a caption naming the source, a light grid, and no top or right spines. Make the figure tall enough for every group name. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: nutrients-by-food-group-9-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of median zinc in milligrams per 100 grams for 25 USDA food groups, sorted. Beef Products is highest at 5.39 mg and Fats and Oils lowest, near zero, with the meat groups near the top."
+with gzip.open("data/database.json.gz") as f:
+    db = json.load(f)
+info = (
+    pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+    .rename(columns={"description": "food", "group": "fgroup"})
+)
+ndata = (
+    pd.DataFrame([nutrient | {"id": food["id"]} for food in db for nutrient in food["nutrients"]])
+    .drop_duplicates()
+    .rename(columns={"description": "nutrient", "group": "nutgroup"})
+    .merge(info, on="id")
+)
+zinc_rows = ndata.query("nutrient == 'Zinc, Zn'")
+zinc = zinc_rows.groupby("fgroup")["value"].median().sort_values()
+
+fig, ax = plt.subplots(figsize=(7, 6.5))
+ax.barh(zinc.index, zinc)
+fig.suptitle("Median Zinc by USDA Food Group", fontweight="bold")
+ax.set_title(f"Beef has the most zinc, {zinc.max():.2f} mg per 100 g", fontsize=10)
+ax.set_xlabel("Median zinc (mg per 100 g of food)")
+ax.set_ylabel("")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="x", alpha=0.3)
+fig.text(0.01, 0.01, f"Source: database.json.gz from Python for Data Analysis, 3rd edition ({len(zinc_rows):,} foods with zinc)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The caption counts the foods with a zinc value, since 499 of the 6,636 foods have none and drop out of the medians. Each bar summarizes a different number of foods, from 618 beef products to 41 spices and herbs.
+
+### Exercise 10
+
+Describe what this graphic shows.
+
+```{r}
+#| label: nutrients-by-food-group-10
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows the median zinc, in milligrams per 100 grams, of the foods in each of 25 USDA food groups. Beef is highest at 5.39 mg, the other meats, nuts and seeds, and breakfast cereals are also high, and fats and oils have almost none.
+
+###
+
+The same few lines work for any of the 94 nutrients in the table, by changing the nutrient's name. Comparing medians across groups is a quick first look, and a dietitian would go on to compare typical portions rather than 100-gram amounts.
+
+## Summary
+
+This tutorial covered [Chapter 13.4: USDA Food Database](https://wesmckinney.com/book/data-analysis-examples.html#prep_example) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You turned a file of nested JSON food records into tidy tables with **pandas**, cleaned up its missing values and duplicates, and compared zinc and other nutrients across food groups.
+
+For more, explore the department's current nutrient data in [FoodData Central](https://fdc.nal.usda.gov/), and see the book's code for this example in [wesm/pydata-book](https://github.com/wesm/pydata-book).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `usda-food` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your usda-food repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/usda-food/blob/main/work.qmd
+```
+
+###
+
+Your page reads the raw JSON on every render and repeats each cleaning step in code, from treating empty strings as missing to dropping repeated rows. A reader can check every choice, which a hand-cleaned copy of the data would hide.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/usda-food/work.html
+```
+
+###
+
+Your page shows two findings, that only packaged foods name a maker and that meats lead the food groups in zinc. Both rest on the same move, flattening nested records into tables keyed by the food's id.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "usda-food")
+```
