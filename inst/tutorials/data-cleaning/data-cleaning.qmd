@@ -1,0 +1,1181 @@
+---
+title: "Data Cleaning and Preparation"
+subtitle: "Missing values, duplicates, binning, and indicator columns on the FDIC's list of failed banks, then nullable types, string methods, and categoricals."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import re
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: Data Cleaning and Preparation](https://wesmckinney.com/book/data-cleaning.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will handle missing values, duplicates, binning, and indicator columns with **[pandas](https://pandas.pydata.org/docs/)** on the FDIC's list of 547 failed US banks, then try nullable types, string methods, regular expressions, and categoricals on the chapter's own small examples. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-cleaning`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Data Cleaning and Preparation"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-cleaning. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Data Cleaning and Preparation\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+Preparing data, which means loading, cleaning, transforming, and rearranging it, is often said to eat up at least 80 percent of an analyst's working hours. This chapter covers the cleaning and transforming: missing values, duplicates, text, and categories.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `re`, `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports re, numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import re
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+`re` is Python's built-in module for regular expressions, which the text methods in **pandas** also accept. **[NumPy](https://numpy.org/doc/stable/)** supplies the random numbers and the `nan` missing value used in the second half.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `data-cleaning` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the data-cleaning repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-cleaning $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The tutorial's one file comes from the book's repository, [wesm/pydata-book](https://github.com/wesm/pydata-book): a saved copy of the Federal Deposit Insurance Corporation's list of failed banks. The chapter's own example data, the MovieLens movie list, cannot be redistributed under its license, so this tutorial cleans the failed-bank table instead.
+
+## Missing data and transformation
+
+Real data rarely arrive ready to use. This section cleans the FDIC's list of failed US banks: it finds a hidden missing-value marker, checks for duplicates, maps states to regions, bins closing years into periods, and turns regions into indicator columns.
+
+### Exercise 1
+
+Download `fdic_failed_bank_list.html` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-cleaning/data/fdic_failed_bank_list.html` and save it in `data/`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-1
+#| echo: false
+learnr2::question(
+  "Download fdic_failed_bank_list.html from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-cleaning/data/fdic_failed_bank_list.html and save it in data/. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-cleaning $ ls data
+fdic_failed_bank_list.html
+```
+
+###
+
+The Federal Deposit Insurance Corporation, a US government agency, insures bank deposits and takes over banks that fail, and its records are in the public domain. This is the same saved page that the Data Loading, Storage, and File Formats tutorial read, covering October 2000 to September 2016.
+
+### Exercise 2
+
+Add a chunk that reads the table in `data/fdic_failed_bank_list.html` into a DataFrame called `banks`. Print its size and count the missing values in each column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads the table in data/fdic_failed_bank_list.html into a DataFrame called banks. Print its size and count the missing values in each column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-2-answer
+#| echo: true
+banks = pd.read_html("data/fdic_failed_bank_list.html")[0]
+print(banks.shape)
+banks.isna().sum()
+```
+
+###
+
+`banks` has 547 rows, one per failed bank, and every column reports zero missing values. A count of zero only means that no cell is empty, so a missing value disguised as ordinary text would slip through.
+
+### Exercise 3
+
+Change the code to show the five most common acquiring institutions and how many failed banks each took over. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-3
+#| echo: false
+learnr2::question(
+  "Change the code to show the five most common acquiring institutions and how many failed banks each took over. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-3-answer
+#| echo: true
+banks = pd.read_html("data/fdic_failed_bank_list.html")[0]
+banks["Acquiring Institution"].value_counts().head()
+```
+
+###
+
+The most common "acquirer" is No Acquirer, which is not an institution at all but a placeholder for the 31 banks that no other bank took over. **pandas** counted it as ordinary text, so the zero missing values in that column were wrong.
+
+### Exercise 4
+
+Change the code to replace "No Acquirer" with a real missing value, then count the missing values in each column again. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-4
+#| echo: false
+learnr2::question(
+  "Change the code to replace \"No Acquirer\" with a real missing value, then count the missing values in each column again. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-4-answer
+#| echo: true
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .replace({"Acquiring Institution": {"No Acquirer": np.nan}})
+)
+banks.isna().sum()
+```
+
+###
+
+Now `Acquiring Institution` shows 31 missing values, the banks with no acquirer. A placeholder that stands in for a missing value is called a *sentinel*, and replacing sentinels with real missing values lets every method that skips or counts gaps treat them correctly.
+
+### Exercise 5
+
+Change the code to print how many banks would remain if rows with a missing value were dropped. Then show a random sample of five banks with no acquirer, using seed 12345. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-5
+#| echo: false
+learnr2::question(
+  "Change the code to print how many banks would remain if rows with a missing value were dropped. Then show a random sample of five banks with no acquirer, using seed 12345. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-5-answer
+#| echo: true
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .replace({"Acquiring Institution": {"No Acquirer": np.nan}})
+)
+print(len(banks.dropna()))
+banks[banks["Acquiring Institution"].isna()].sample(5, random_state=12345)[["Bank Name", "ST", "Closing Date"]]
+```
+
+###
+
+Dropping every row with a missing value would leave 516 banks and throw away 31 real failures, along with their states and dates. Here the gap carries meaning, that no buyer was found, so keeping the rows and leaving the acquirer missing is the better choice.
+
+### Exercise 6
+
+Change the code to count the duplicated rows, the duplicated bank names, and the duplicated certificate numbers. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-6
+#| echo: false
+learnr2::question(
+  "Change the code to count the duplicated rows, the duplicated bank names, and the duplicated certificate numbers. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-6-answer
+#| echo: true
+banks = pd.read_html("data/fdic_failed_bank_list.html")[0]
+print(banks.duplicated().sum())
+print(banks["Bank Name"].duplicated().sum())
+print(banks["CERT"].duplicated().sum())
+```
+
+###
+
+No row is repeated and every certificate number is unique, yet 16 bank names appear more than once. Whether a table has duplicates depends on which columns are meant to identify a row, and here the FDIC certificate number, `CERT`, does that job.
+
+### Exercise 7
+
+Change the code to show the name, city, and state of every bank whose name appears more than once, sorted by name, and show the first eight rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the name, city, and state of every bank whose name appears more than once, sorted by name, and show the first eight rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-7-answer
+#| echo: true
+banks = pd.read_html("data/fdic_failed_bank_list.html")[0]
+(
+    banks[banks["Bank Name"].duplicated(keep=False)]
+    .sort_values("Bank Name")
+    [["Bank Name", "City", "ST"]]
+    .head(8)
+)
+```
+
+###
+
+The repeated names belong to different banks in different towns, such as the First State Banks of Cranford, Flagstaff, and Sarasota. Dropping duplicate names would have deleted real failures, a common mistake when a name is treated as an identifier.
+
+### Exercise 8
+
+Change the code to add a column, `region`, that maps each state to its US Census Bureau region: Northeast, Midwest, South, or West. Count the banks in each region, including any whose region is missing. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-8
+#| echo: false
+learnr2::question(
+  "Change the code to add a column, region, that maps each state to its US Census Bureau region: Northeast, Midwest, South, or West. Count the banks in each region, including any whose region is missing. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-8-answer
+#| echo: true
+regions = {
+    "Northeast": ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    "Midwest": ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    "South": ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV",
+              "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    "West": ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+}
+state_region = {state: region for region, states in regions.items() for state in states}
+
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(region=lambda d: d["ST"].map(state_region))
+)
+banks["region"].value_counts(dropna=False)
+```
+
+###
+
+Mapping looks up each state in a dictionary, and the 4 banks whose state is not in it get a missing region. Those are the banks in Puerto Rico, a US territory outside the four Census regions.
+
+### Exercise 9
+
+Change the code to fill the missing regions with "Puerto Rico". Then sort each bank into a period by its closing year, 2000 to 2007, 2008 to 2011, or 2012 to 2016, and count the banks in each period. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-9
+#| echo: false
+learnr2::question(
+  "Change the code to fill the missing regions with \"Puerto Rico\". Then sort each bank into a period by its closing year, 2000 to 2007, 2008 to 2011, or 2012 to 2016, and count the banks in each period. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-9-answer
+#| echo: true
+regions = {
+    "Northeast": ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    "Midwest": ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    "South": ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV",
+              "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    "West": ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+}
+state_region = {state: region for region, states in regions.items() for state in states}
+
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(
+        region=lambda d: d["ST"].map(state_region).fillna("Puerto Rico"),
+        period=lambda d: pd.cut(
+            pd.to_datetime(d["Closing Date"]).dt.year,
+            bins=[1999, 2007, 2011, 2016],
+            labels=["2000 to 2007", "2008 to 2011", "2012 to 2016"]
+        )
+    )
+)
+banks["period"].value_counts().sort_index()
+```
+
+###
+
+Filling puts a value you choose in place of each gap, and binning turns each closing year into one of three periods. Of the 547 failures, 414 came in the four crisis years from 2008 to 2011, against 27 in the eight years before.
+
+### Exercise 10
+
+Change the code to turn `region` into indicator columns, one per region, holding 1 where a bank is in that region and 0 where it is not. Add up the indicators within each period. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-10
+#| echo: false
+learnr2::question(
+  "Change the code to turn region into indicator columns, one per region, holding 1 where a bank is in that region and 0 where it is not. Add up the indicators within each period. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-10-answer
+#| echo: true
+regions = {
+    "Northeast": ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    "Midwest": ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    "South": ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV",
+              "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    "West": ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+}
+state_region = {state: region for region, states in regions.items() for state in states}
+
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(
+        region=lambda d: d["ST"].map(state_region).fillna("Puerto Rico"),
+        period=lambda d: pd.cut(
+            pd.to_datetime(d["Closing Date"]).dt.year,
+            bins=[1999, 2007, 2011, 2016],
+            labels=["2000 to 2007", "2008 to 2011", "2012 to 2016"]
+        )
+    )
+)
+pd.get_dummies(banks["region"], dtype=int).groupby(banks["period"]).sum()
+```
+
+###
+
+Indicator columns, also called dummy variables, are how modeling tools take in a categorical variable, and adding them up within a group counts its members. The South had the most failures in every period, 180 of them from 2008 to 2011.
+
+### Exercise 11
+
+Change the code to draw a bar chart of the table, with one group of bars per period and one bar per region. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: missing-data-and-transformation-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a bar chart of the table, with one group of bars per period and one bar per region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of the number of bank failures in each region for three periods, 2000 to 2007, 2008 to 2011, and 2012 to 2016. The 2008 to 2011 bars dwarf the others, with the South highest at about 180."
+regions = {
+    "Northeast": ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    "Midwest": ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    "South": ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV",
+              "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    "West": ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+}
+state_region = {state: region for region, states in regions.items() for state in states}
+
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(
+        region=lambda d: d["ST"].map(state_region).fillna("Puerto Rico"),
+        period=lambda d: pd.cut(
+            pd.to_datetime(d["Closing Date"]).dt.year,
+            bins=[1999, 2007, 2011, 2016],
+            labels=["2000 to 2007", "2008 to 2011", "2012 to 2016"]
+        )
+    )
+)
+pd.get_dummies(banks["region"], dtype=int).groupby(banks["period"]).sum().plot.bar()
+plt.show()
+```
+
+###
+
+The crisis years dominate the chart, so the bars for the other periods are too short to compare. Percentages within each period remove the difference in totals and show how the mix of regions changed.
+
+### Exercise 12
+
+Show each region's percentage of the failures in its period. Finish the plot with a title, a subtitle giving the main finding, axis labels, a legend, a source caption, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: missing-data-and-transformation-12
+#| echo: false
+learnr2::question(
+  "Show each region's percentage of the failures in its period. Finish the plot with a title, a subtitle giving the main finding, axis labels, a legend, a source caption, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: missing-data-and-transformation-12-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of each region's percentage of US bank failures in three periods from 2000 to 2016. The South's share rose from 43 percent in 2008 to 2011 to 53 percent in 2012 to 2016, while the West's fell from 25 to 9 percent."
+regions = {
+    "Northeast": ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+    "Midwest": ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+    "South": ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV",
+              "AL", "KY", "MS", "TN", "AR", "LA", "OK", "TX"],
+    "West": ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY", "AK", "CA", "HI", "OR", "WA"],
+}
+state_region = {state: region for region, states in regions.items() for state in states}
+
+banks = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(
+        region=lambda d: d["ST"].map(state_region).fillna("Puerto Rico"),
+        period=lambda d: pd.cut(
+            pd.to_datetime(d["Closing Date"]).dt.year,
+            bins=[1999, 2007, 2011, 2016],
+            labels=["2000 to 2007", "2008 to 2011", "2012 to 2016"]
+        )
+    )
+)
+share = (
+    pd.get_dummies(banks["region"], dtype=int)
+    .groupby(banks["period"])
+    .mean()
+    .mul(100)
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+share.plot.bar(ax=ax, rot=0)
+ax.set_ylim(0, 70)
+fig.suptitle("Where US Banks Failed, by Region and Period", fontweight="bold")
+ax.set_title(f"The South's share of failures rose from {share.loc['2008 to 2011', 'South']:.0f}% in 2008 to 2011 to {share.loc['2012 to 2016', 'South']:.0f}% in 2012 to 2016", fontsize=10)
+ax.set_xlabel("Period of closing")
+ax.set_ylabel("Share of the period's failures")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.legend(title="Region", frameon=False, loc="upper left", ncols=3)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, "Source: fdic_failed_bank_list.html from Python for Data Analysis, 3rd edition (October 2000 to September 2016)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The West's share fell from 25 percent during the crisis to 9 percent afterward, while the South's kept climbing. The first period rests on only 27 failures, so its percentages move a lot with each bank.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: missing-data-and-transformation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows each region's share of US bank failures in three periods, 2000 to 2007, 2008 to 2011, and 2012 to 2016. The South had the largest share throughout, rising from 43 percent during the crisis to 53 percent after it, while the West's share fell.
+
+###
+
+Every bar on the chart depended on cleaning steps: the sentinel replaced, duplicates checked against the right key, states mapped to regions, and years binned. Skipping any one of them would have changed the chart or dropped real banks.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add bank failure cleaning
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: missing-data-and-transformation-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add bank failure cleaning\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-cleaning $ git log --oneline -3
+5c2e9a7 Add bank failure cleaning
+e81d4b0 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Renaming row or column labels with a function or a dictionary, and capping outliers at a chosen value, are two more transformations the chapter covers.
+
+## Extension types, strings, and categoricals
+
+The chapter's second half is about how **pandas** stores values: newer nullable types, text, and categories. This section works through the chapter's own small examples and ends by measuring how much memory 10 million text labels need.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that builds a DataFrame with columns `A` (1, 2, missing, 4), `B` ("one", "two", "three", missing), and `C` (False, missing, False, True). Show it and its column types. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that builds a DataFrame with columns A (1, 2, missing, 4), B (\"one\", \"two\", \"three\", missing), and C (False, missing, False, True). Show it and its column types. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-1-answer
+#| echo: true
+df = pd.DataFrame({
+    "A": [1, 2, None, 4],
+    "B": ["one", "two", "three", None],
+    "C": [False, None, False, True]
+})
+print(df)
+df.dtypes
+```
+
+###
+
+`A` became decimals and shows its gap as `NaN`, because **NumPy** integers have no way to mark a missing value, and `C` fell back to the general `object` type. In **pandas** 3, `B` has the new default text type, `str`, where the book shows `object`.
+
+### Exercise 2
+
+Change the code to convert `A` to the nullable integer type, `B` to the nullable string type, and `C` to the nullable Boolean type. Show the DataFrame and its column types again. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-2
+#| echo: false
+learnr2::question(
+  "Change the code to convert A to the nullable integer type, B to the nullable string type, and C to the nullable Boolean type. Show the DataFrame and its column types again. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-2-answer
+#| echo: true
+df = pd.DataFrame({
+    "A": [1, 2, None, 4],
+    "B": ["one", "two", "three", None],
+    "C": [False, None, False, True]
+}).astype({"A": "Int64", "B": "string", "C": "boolean"})
+print(df)
+df.dtypes
+```
+
+###
+
+Now `A` keeps whole numbers and every gap shows as `<NA>`, the single missing-value marker of the newer nullable types. The capital letter matters: `Int64` is the nullable type, while `int64` is the **NumPy** type that cannot hold a gap.
+
+### Exercise 3
+
+Replace the code with a Series of email addresses labeled by name: `dave@google.com` for Dave, `steve@gmail.com` for Steve, `rob@gmail.com` for Rob, and a missing value for Wes. Show which addresses contain "gmail". Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-3
+#| echo: false
+learnr2::question(
+  "Replace the code with a Series of email addresses labeled by name: dave@google.com for Dave, steve@gmail.com for Steve, rob@gmail.com for Rob, and a missing value for Wes. Show which addresses contain \"gmail\". Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-3-answer
+#| echo: true
+emails = pd.Series({
+    "Dave": "dave@google.com", "Steve": "steve@gmail.com",
+    "Rob": "rob@gmail.com", "Wes": np.nan
+})
+emails.str.contains("gmail")
+```
+
+###
+
+In **pandas** 3 the missing address for Wes comes back as False, not as missing, so a count of gmail users would treat Wes as a confirmed non-user. The book, using the older `object` type, shows `NaN` there instead.
+
+### Exercise 4
+
+Change the code to convert the addresses to the nullable string type before checking for "gmail". Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-4
+#| echo: false
+learnr2::question(
+  "Change the code to convert the addresses to the nullable string type before checking for \"gmail\". Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-4-answer
+#| echo: true
+emails = pd.Series({
+    "Dave": "dave@google.com", "Steve": "steve@gmail.com",
+    "Rob": "rob@gmail.com", "Wes": np.nan
+})
+emails.astype("string").str.contains("gmail")
+```
+
+###
+
+With the nullable string type, Wes's answer is `<NA>`, which keeps an unknown from passing for a real False. Text methods in **pandas** live behind the `.str` accessor and skip missing values, where a plain Python loop would fail on them.
+
+### Exercise 5
+
+Change the code to use a regular expression that splits each address into three columns, `username`, `domain`, and `suffix`, ignoring upper and lower case. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-5
+#| echo: false
+learnr2::question(
+  "Change the code to use a regular expression that splits each address into three columns, username, domain, and suffix, ignoring upper and lower case. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-5-answer
+#| echo: true
+emails = pd.Series({
+    "Dave": "dave@google.com", "Steve": "steve@gmail.com",
+    "Rob": "rob@gmail.com", "Wes": np.nan
+})
+pattern = r"(?P<username>[A-Z0-9._%+-]+)@(?P<domain>[A-Z0-9.-]+)\.(?P<suffix>[A-Z]{2,4})"
+emails.str.extract(pattern, flags=re.IGNORECASE)
+```
+
+###
+
+A *regular expression*, or regex, is a small pattern language for describing text, such as some letters, then an at sign, then a domain. Each part in parentheses is a group, and here each group became a column, with the missing address giving missing parts.
+
+### Exercise 6
+
+In your own words, what is a regular expression?
+
+```{r}
+#| label: extension-types-strings-and-categoricals-6
+#| echo: false
+learnr2::question(
+  "In your own words, what is a regular expression?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A regular expression is a pattern, written in a small language of its own, that describes the text you want to find, such as letters followed by an at sign and a domain. Python's `re` module and the **pandas** text methods use it to search, split, replace, or pull out pieces of strings.
+
+###
+
+The chapter's pattern catches most email addresses but not all, because the real rules for addresses are far more complicated. Writing regular expressions well could fill a book of its own, which is why the chapter only introduces them.
+
+### Exercise 7
+
+Replace the code with a Series of the fruits apple, orange, apple, and apple, repeated twice, converted to a categorical. Show its categories and the code stored for each value. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-7
+#| echo: false
+learnr2::question(
+  "Replace the code with a Series of the fruits apple, orange, apple, and apple, repeated twice, converted to a categorical. Show its categories and the code stored for each value. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-7-answer
+#| echo: true
+fruit = pd.Series(["apple", "orange", "apple", "apple"] * 2).astype("category")
+print(fruit.cat.categories)
+fruit.cat.codes
+```
+
+###
+
+The categorical stores the two distinct fruits once, as its categories, and each of the eight values as a small integer code, 0 for apple and 1 for orange. This *dictionary encoding*, long used in data warehouses, saves memory and speeds up counting and grouping when a few values repeat many times.
+
+### Exercise 8
+
+Replace the code with code that draws 1,000 standard normal numbers with seed 12345, cuts them into quartiles labeled Q1 to Q4, and shows the count, minimum, and maximum in each quartile. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-8
+#| echo: false
+learnr2::question(
+  "Replace the code with code that draws 1,000 standard normal numbers with seed 12345, cuts them into quartiles labeled Q1 to Q4, and shows the count, minimum, and maximum in each quartile. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-8-answer
+#| echo: true
+draws = pd.Series(np.random.default_rng(seed=12345).standard_normal(1000))
+quartile = pd.qcut(draws, 4, labels=["Q1", "Q2", "Q3", "Q4"]).rename("quartile")
+draws.groupby(quartile).agg(["count", "min", "max"])
+```
+
+###
+
+Each quartile holds exactly 250 of the 1,000 draws, because cutting at sample quantiles equalizes the counts, unlike cutting at fixed edges. The labels Q1 to Q4 form an ordered categorical, so Q1 sorts before Q2 however the rows are arranged.
+
+### Exercise 9
+
+Replace the code with code that makes a Series called `labels` of 10 million values, repeating foo, bar, baz, and qux in turn. Print its memory use in bytes, counting the strings themselves, as it is and as a categorical. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-9
+#| echo: false
+learnr2::question(
+  "Replace the code with code that makes a Series called labels of 10 million values, repeating foo, bar, baz, and qux in turn. Print its memory use in bytes, counting the strings themselves, as it is and as a categorical. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-9-answer
+#| echo: true
+labels = pd.Series(["foo", "bar", "baz", "qux"] * 2_500_000)
+print(labels.memory_usage(deep=True))
+print(labels.astype("category").memory_usage(deep=True))
+```
+
+###
+
+The text version takes 110,000,132 bytes, about 11 bytes per label, while the categorical takes 10,000,177, about 1 byte per label for its code plus a tiny table of the four strings. The categorical is one eleventh the size, and the gap would grow with longer labels.
+
+### Exercise 10
+
+Change the code to add a third version, `labels` stored as general Python objects, the way the book stored text. Show the three memory uses in a Series, in megabytes. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-10
+#| echo: false
+learnr2::question(
+  "Change the code to add a third version, labels stored as general Python objects, the way the book stored text. Show the three memory uses in a Series, in megabytes. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-10-answer
+#| echo: true
+labels = pd.Series(["foo", "bar", "baz", "qux"] * 2_500_000)
+pd.Series({
+    "Python objects": labels.astype(object).memory_usage(deep=True),
+    "pandas text (str)": labels.memory_usage(deep=True),
+    "Categorical": labels.astype("category").memory_usage(deep=True)
+}).div(1e6).round(1)
+```
+
+###
+
+Stored as Python objects, the way the book stored text, the labels take 520 MB, almost five times the 110 MB of the text type in **pandas** 3. That newer text type is built on **[pyarrow](https://arrow.apache.org/docs/python/)** when it is installed, and it is the main reason **pandas** 3 needs so much less memory than the book's version did.
+
+### Exercise 11
+
+Change the code to draw a bar chart of the three memory uses. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a bar chart of the three memory uses. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-11-answer
+#| echo: true
+#| fig-alt: "Bar chart of the memory used by 10 million text labels stored three ways. Python objects take about 520 megabytes, the pandas text type about 110, and a categorical about 10, and the rotated tick labels are cut off."
+labels = pd.Series(["foo", "bar", "baz", "qux"] * 2_500_000)
+pd.Series({
+    "Python objects": labels.astype(object).memory_usage(deep=True),
+    "pandas text (str)": labels.memory_usage(deep=True),
+    "Categorical": labels.astype("category").memory_usage(deep=True)
+}).div(1e6).plot.bar()
+plt.show()
+```
+
+###
+
+The rotated tick labels are clipped and the y-axis has no unit, so a reader cannot tell what the numbers measure. The bars already show the main result, a drop of about fifty times from the first bar to the last.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: extension-types-strings-and-categoricals-12-answer
+#| echo: true
+#| fig-alt: "Bar chart of the memory used by 10 million text labels stored three ways, in megabytes. As a categorical the labels take 10 MB, against 110 MB as pandas text and 520 MB as Python objects."
+labels = pd.Series(["foo", "bar", "baz", "qux"] * 2_500_000)
+memory = pd.Series({
+    "Python objects": labels.astype(object).memory_usage(deep=True),
+    "pandas text (str)": labels.memory_usage(deep=True),
+    "Categorical": labels.astype("category").memory_usage(deep=True)
+}).div(1e6)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.bar(memory.index, memory.to_numpy())
+fig.suptitle("Memory Used by 10 Million Text Labels", fontweight="bold")
+ax.set_title(f"As a categorical the labels take {memory['Categorical']:.0f} MB, against {memory['Python objects']:.0f} MB as Python objects", fontsize=10)
+ax.set_xlabel("How the labels are stored")
+ax.set_ylabel("Memory")
+ax.yaxis.set_major_formatter("{x:,.0f} MB")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, f"Source: foo, bar, baz, and qux repeated 2.5 million times, as in Python for Data Analysis, 3rd edition (pandas {pd.__version__})", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The caption names the **pandas** version, because the middle bar depends on it, and an older version would give a different number. A memory measurement is a fact about the software as well as about the data.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: extension-types-strings-and-categoricals-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows how much memory 10 million short text labels take when stored as Python objects, as the pandas text type, and as a categorical. Python objects take 520 MB, pandas text 110 MB, and the categorical only 10 MB.
+
+###
+
+The book also times counting the labels and finds the categorical about twenty times faster, because the counting works on the integer codes. Converting to a categorical takes some time once, so it pays off for columns you summarize again and again.
+
+## Summary
+
+This tutorial covered [Chapter 7: Data Cleaning and Preparation](https://wesmckinney.com/book/data-cleaning.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You handled missing values, duplicates, binning, and indicator columns with **pandas** on the FDIC's list of 547 failed US banks, then tried nullable types, string methods, regular expressions, and categoricals on the chapter's own small examples.
+
+For more, read the **pandas** user guide pages on [working with missing data](https://pandas.pydata.org/docs/user_guide/missing_data.html) and [categorical data](https://pandas.pydata.org/docs/user_guide/categorical.html), and the Python [regular expression HOWTO](https://docs.python.org/3/howto/regex.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `data-cleaning` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your data-cleaning repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/data-cleaning/blob/main/work.qmd
+```
+
+###
+
+Your page holds two findings: how the regions of failed US banks shifted after the 2008 crisis, and how much the way text is stored changes the memory it needs. Each rests on a cleaning step, turning regions into indicators and converting text to a categorical.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/data-cleaning/work.html
+```
+
+###
+
+The chapter closes by noting that careful preparation leaves more time for analysis, and that its tools are a start rather than a complete list. Joining and reshaping tables, the subject of the book's next chapter, depends on clean keys and consistent types like the ones you built here.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-cleaning")
+```

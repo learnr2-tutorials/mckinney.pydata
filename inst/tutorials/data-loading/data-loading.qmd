@@ -1,0 +1,1176 @@
+---
+title: "Data Loading, Storage, and File Formats"
+subtitle: "Reading text, HTML, XML, Parquet, Excel, web API, and SQLite data into pandas, with the book's failed-bank and commuter-rail files."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import json
+import sqlite3
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 6: Data Loading, Storage, and File Formats](https://wesmckinney.com/book/accessing-data.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will read messy text files, an HTML page, an XML feed, Parquet and Excel files, a saved web API response, and a SQLite database into **[pandas](https://pandas.pydata.org/docs/)**, then plot US bank failures and commuter-train punctuality. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-loading`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Data Loading, Storage, and File Formats"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-loading. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Data Loading, Storage, and File Formats\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+Getting data off a disk or a network and into a table, which people call data loading or parsing, comes before every other step in this book. The chapter sorts the sources into files on disk, in text or binary formats, databases, and web services that answer requests.
+
+### Exercise 2
+
+This tutorial needs four libraries beyond **pandas**. If you do not have them, install them in the bash Terminal:
+
+```bash
+python -m pip install lxml pyarrow openpyxl requests
+```
+
+Add a Python code chunk to `work.qmd` that imports `json`, `sqlite3`, `requests`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "This tutorial needs four libraries beyond pandas. If you do not have them, install them in the bash Terminal: python -m pip install lxml pyarrow openpyxl requests Add a Python code chunk to work.qmd that imports json, sqlite3, requests, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import json
+import sqlite3
+import requests
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+`json` and `sqlite3` come with Python itself, while **[requests](https://requests.readthedocs.io/)** is an add-on for talking to web servers. **pandas** hands HTML and XML to **[lxml](https://lxml.de/)**, Parquet to **[pyarrow](https://arrow.apache.org/docs/python/)**, and Excel to **[openpyxl](https://openpyxl.readthedocs.io/)**, so it needs them installed even though you never import them.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `data-loading` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the data-loading repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-loading $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+Every file in this tutorial comes from the book's repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), except one saved reply from GitHub's API. The small `ex` files are made up to show one parsing problem each, and the failed-bank and railroad files are real public records.
+
+## Text formats
+
+Most data arrive as text: comma-separated files, web pages, and JSON. This section reads some deliberately awkward CSV files, reads a large one in pieces, and then pulls a table of failed banks out of a saved web page.
+
+### Exercise 1
+
+Download `ex4.csv`, `ex5.csv`, and `ex6.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex4.csv`, `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex5.csv`, and `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex6.csv`, saving each in `data/`. In the bash Terminal, run `cat data/ex4.csv`.
+
+CP/CR.
+
+```{r}
+#| label: text-formats-1
+#| echo: false
+learnr2::question(
+  "Download ex4.csv, ex5.csv, and ex6.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex4.csv, https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex5.csv, and https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex6.csv, saving each in data/. In the bash Terminal, run cat data/ex4.csv. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-loading $ cat data/ex4.csv
+# hey!
+a,b,c,d,message
+# just wanted to make things more difficult for you
+# who reads CSV files with computers, anyway?
+1,2,3,4,hello
+5,6,7,8,world
+9,10,11,12,foo
+```
+
+###
+
+Looking at the raw text before reading a file is the quickest way to spot trouble, and the book does it with `cat` throughout the chapter. Here three of the seven lines are comments that start with `#`, and the real header is on the second line.
+
+### Exercise 2
+
+Add a chunk that reads `data/ex4.csv` into a DataFrame with no options at all, and shows it. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/ex4.csv into a DataFrame with no options at all, and shows it. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-2-answer
+#| echo: true
+pd.read_csv("data/ex4.csv")
+```
+
+###
+
+**pandas** took the first comment line as the header, so the table has one column with a useless name and the real column names sit in a row of data. The comment about computers also split at its comma, which pushed its last word into a cell of its own.
+
+### Exercise 3
+
+Change the code so that the comment lines are skipped and the table comes out right. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-3
+#| echo: false
+learnr2::question(
+  "Change the code so that the comment lines are skipped and the table comes out right. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-3-answer
+#| echo: true
+pd.read_csv("data/ex4.csv", comment="#")
+```
+
+###
+
+The CSV reader in **pandas** has about fifty options, because real files break the rules in so many ways. The chapter groups them by job: choosing the index and column names, converting types and marking missing values, parsing dates, reading big files in pieces, and coping with junk such as comments, footers, and thousands separators.
+
+### Exercise 4
+
+Replace the code with code that reads `data/ex5.csv` into a DataFrame called `ex5`, shows it, and counts the missing values in each column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-4
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads data/ex5.csv into a DataFrame called ex5, shows it, and counts the missing values in each column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-4-answer
+#| echo: true
+ex5 = pd.read_csv("data/ex5.csv")
+print(ex5)
+ex5.isna().sum()
+```
+
+###
+
+The file marks its two gaps in two ways: the text `NA` in `message` and an empty field in `c`. **pandas** treats both as missing, because it comes with a list of common placeholders, called sentinels, such as `NA`, `NULL`, and the empty string.
+
+### Exercise 5
+
+Change the code to read `data/ex5.csv` again, this time with none of the standard missing-value markers recognized, and show the type of each column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-5
+#| echo: false
+learnr2::question(
+  "Change the code to read data/ex5.csv again, this time with none of the standard missing-value markers recognized, and show the type of each column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-5-answer
+#| echo: true
+pd.read_csv("data/ex5.csv", keep_default_na=False).dtypes
+```
+
+###
+
+With the markers switched off, `NA` is just two letters, and the empty field in `c` is an empty string, so the whole of `c` becomes text instead of numbers. Turning the defaults off makes sense for a column where `NA` is a real value, such as a code for North America.
+
+### Exercise 6
+
+Change the code to write the original `ex5` table back out as CSV text, with missing values written as `NULL`, and print that text on the page. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-6
+#| echo: false
+learnr2::question(
+  "Change the code to write the original ex5 table back out as CSV text, with missing values written as NULL, and print that text on the page. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-6-answer
+#| echo: true
+print(pd.read_csv("data/ex5.csv").to_csv(na_rep="NULL"))
+```
+
+###
+
+The written text starts each line with the row label, 0 to 2, and the header line with an empty first field, because **pandas** writes the labels of rows and of columns unless told not to. Notice too that `c` now reads 3.0 and 11.0, since a column with a missing value was stored as decimals.
+
+### Exercise 7
+
+Replace the code with code that reads `data/ex6.csv` in pieces of 1,000 rows and counts how often each value of `key` appears across all the pieces. Print the total count, and show the ten least common keys. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-7
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads data/ex6.csv in pieces of 1,000 rows and counts how often each value of key appears across all the pieces. Print the total count, and show the ten least common keys. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-7-answer
+#| echo: true
+with pd.read_csv("data/ex6.csv", chunksize=1000) as reader:
+    counts = (
+        pd.concat(piece["key"].value_counts() for piece in reader)
+        .groupby(level=0)
+        .sum()
+    )
+print(counts.sum())
+counts.sort_values().head(10)
+```
+
+###
+
+The counts add up to 10,000, every row of the file, yet only 1,000 rows were in memory at any moment, which is how you summarize a file too big to load whole. The ten rarest keys are all digits, each appearing between 146 and 171 times, so the column mixes digits with letters.
+
+### Exercise 8
+
+Download `fdic_failed_bank_list.html` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/fdic_failed_bank_list.html` and save it in `data/`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: text-formats-8
+#| echo: false
+learnr2::question(
+  "Download fdic_failed_bank_list.html from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/fdic_failed_bank_list.html and save it in data/. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-loading $ ls data
+ex4.csv  ex5.csv  ex6.csv  fdic_failed_bank_list.html
+```
+
+###
+
+The file is a saved copy of a web page from the Federal Deposit Insurance Corporation, the US agency that insures bank deposits and takes over banks that fail. The FDIC keeps the [current list](https://www.fdic.gov/bank-failures/failed-bank-list) online, while this copy, also used in the **pandas** documentation, stops in 2016.
+
+### Exercise 9
+
+Replace the code with code that reads every table in `data/fdic_failed_bank_list.html`. Print how many tables there are, then call the first one `failures`, and print its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-9
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads every table in data/fdic_failed_bank_list.html. Print how many tables there are, then call the first one failures, and print its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-9-answer
+#| echo: true
+tables = pd.read_html("data/fdic_failed_bank_list.html")
+print(len(tables))
+failures = tables[0]
+print(failures.shape)
+failures.head()
+```
+
+###
+
+The page holds a single table of 547 failed banks and 7 columns, and the `...` in the middle marks columns left out to fit the width. The HTML reader in **pandas** returns a list with one DataFrame per table, because a web page can hold any number of tables.
+
+### Exercise 10
+
+Change the code to turn each closing date into a date and count the failures in each year, listed in year order. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: text-formats-10
+#| echo: false
+learnr2::question(
+  "Change the code to turn each closing date into a date and count the failures in each year, listed in year order. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-10-answer
+#| echo: true
+(
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(year=lambda d: pd.to_datetime(d["Closing Date"]).dt.year)
+    ["year"]
+    .value_counts()
+    .sort_index()
+)
+```
+
+###
+
+Failures jump from 25 in 2008 to 140 in 2009 and 157 in 2010, in the wake of the 2008 financial crisis. The years 2005 and 2006 do not appear at all, because a count has a row only for values that occur, and no bank closed in either year.
+
+### Exercise 11
+
+Change the code to draw a bar chart of the number of failures in each year. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: text-formats-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a bar chart of the number of failures in each year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-11-answer
+#| echo: true
+#| fig-alt: "Bar chart of the number of bank failures in each year that had one, from 2000 to 2016. Failures peak at about 157 in 2010, and there are no bars for 2005 or 2006, so the 2004 and 2007 bars sit side by side."
+(
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(year=lambda d: pd.to_datetime(d["Closing Date"]).dt.year)
+    ["year"]
+    .value_counts()
+    .sort_index()
+    .plot.bar()
+)
+plt.show()
+```
+
+###
+
+The bars for 2004 and 2007 stand next to each other as if the years were consecutive, because a bar chart of counts treats each year as a label, not as a point on a number line. A reader would never learn that two whole years passed with no failures.
+
+### Exercise 12
+
+Show every year from 2000 to 2016, with zero for years without failures. Finish the plot with a title, a subtitle giving the main finding, axis labels, a source caption, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: text-formats-12
+#| echo: false
+learnr2::question(
+  "Show every year from 2000 to 2016, with zero for years without failures. Finish the plot with a title, a subtitle giving the main finding, axis labels, a source caption, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: text-formats-12-answer
+#| echo: true
+#| fig-alt: "Bar chart of US bank failures per year from 2000 to 2016, with an empty space for each year without failures. Failures peaked at 157 in 2010, and no bank failed in 2005 or 2006."
+by_year = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(year=lambda d: pd.to_datetime(d["Closing Date"]).dt.year)
+    ["year"]
+    .value_counts()
+    .reindex(range(2000, 2017), fill_value=0)
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.bar(by_year.index, by_year.to_numpy())
+fig.suptitle("US Bank Failures by Year, 2000 to 2016", fontweight="bold")
+ax.set_title("Failures peaked at 157 in 2010, and no bank failed in 2005 or 2006", fontsize=10)
+ax.set_xlabel("Year of closing")
+ax.set_ylabel("Banks closed")
+ax.set_xticks(range(2000, 2017, 2))
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: fdic_failed_bank_list.html from Python for Data Analysis, 3rd edition (October 2000 to September 2016)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The list runs from October 2000 to September 2016, so the first and last bars each cover only part of a year. Placing the bars on a real year axis restores the empty gap in 2005 and 2006, which makes the surge after 2008 stand out.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: text-formats-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows how many US banks failed in each year from 2000 to 2016. Failures were rare until 2008, rose to 140 in 2009 and a peak of 157 in 2010, then fell each year, and no bank failed in 2005 or 2006.
+
+###
+
+The HTML reader also accepts a web address, so the same table could come straight from the FDIC's live page. Working from a saved copy, as here, keeps the numbers the same every time you render, even after the page changes.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add bank failures analysis
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: text-formats-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add bank failures analysis\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-loading $ git log --oneline -3
+8d41c7e Add bank failures analysis
+2a9f0b3 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+JSON, the usual format of web services, is very close to Python syntax: objects become dictionaries, arrays become lists, and `null` becomes `None`. A list of JSON objects, one per record, becomes a DataFrame with one row per object.
+
+## Binary formats, web APIs, and databases
+
+Text is easy to read but slow and loses type information. This section parses an XML feed of Metro-North Railroad performance, then tries Parquet, Excel, a saved request to GitHub's API, and a SQLite database, ending with a query that feeds a plot of on-time trains.
+
+### Exercise 1
+
+Download `Performance_MNR.xml` and `ex1.xlsx` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/Performance_MNR.xml` and `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex1.xlsx`, saving each in `data/`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-1
+#| echo: false
+learnr2::question(
+  "Download Performance_MNR.xml and ex1.xlsx from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/Performance_MNR.xml and https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-loading/data/ex1.xlsx, saving each in data/. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-loading $ ls data
+Performance_MNR.xml  ex1.xlsx  ex4.csv  ex5.csv  ex6.csv  fdic_failed_bank_list.html
+```
+
+###
+
+For years New York's Metropolitan Transportation Authority published monthly performance figures for each of its services as XML, a text format that nests named tags inside one another. Each record in the Metro-North file looks like this, shortened:
+
+```{.output}
+<INDICATOR>
+  <INDICATOR_NAME>On-Time Performance (West of Hudson)</INDICATOR_NAME>
+  <PERIOD_YEAR>2008</PERIOD_YEAR>
+  <PERIOD_MONTH>1</PERIOD_MONTH>
+  <MONTHLY_TARGET>95.00</MONTHLY_TARGET>
+  <MONTHLY_ACTUAL>96.90</MONTHLY_ACTUAL>
+</INDICATOR>
+```
+
+### Exercise 2
+
+Start a new chunk at the bottom of `work.qmd` that reads `data/Performance_MNR.xml` into a DataFrame called `perf`. Print its size and count the records for each indicator. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads data/Performance_MNR.xml into a DataFrame called perf. Print its size and count the records for each indicator. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-2-answer
+#| echo: true
+perf = pd.read_xml("data/Performance_MNR.xml")
+print(perf.shape)
+perf["INDICATOR_NAME"].value_counts()
+```
+
+###
+
+`perf` has 648 rows and 16 columns, one row per indicator per month, and two indicators have 60 months of data while the rest have 48. Five indicators give a single line's on-time performance, the share of trains arriving within 5 minutes and 59 seconds of schedule.
+
+### Exercise 3
+
+Change the code to show the type of each column of `perf`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-3
+#| echo: false
+learnr2::question(
+  "Change the code to show the type of each column of perf. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-3-answer
+#| echo: true
+perf = pd.read_xml("data/Performance_MNR.xml")
+perf.dtypes
+```
+
+###
+
+The years and months came in as whole numbers, but all four target and actual columns are `str`. When **pandas** finds even one value in a column that does not look like a number, it keeps the whole column as text.
+
+### Exercise 4
+
+Change the code to show the indicator name and monthly actual value for the first five rows whose monthly actual is present but cannot be read as a number. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-4
+#| echo: false
+learnr2::question(
+  "Change the code to show the indicator name and monthly actual value for the first five rows whose monthly actual is present but cannot be read as a number. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-4-answer
+#| echo: true
+perf = pd.read_xml("data/Performance_MNR.xml")
+not_number = perf["MONTHLY_ACTUAL"].notna() & pd.to_numeric(perf["MONTHLY_ACTUAL"], errors="coerce").isna()
+perf.loc[not_number, ["INDICATOR_NAME", "MONTHLY_ACTUAL"]].head()
+```
+
+###
+
+Mean distance between failures, the average number of miles a rail car travels before a mechanical failure makes its train late, is written with a thousands comma, as in 170,344.00. A CSV reader can strip such commas as it reads, but the XML reader has no such option, so the clean-up comes afterward.
+
+### Exercise 5
+
+Change the code to turn the four target and actual columns into numbers, removing the thousands commas first. Then count the missing monthly actual values in each year. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-5
+#| echo: false
+learnr2::question(
+  "Change the code to turn the four target and actual columns into numbers, removing the thousands commas first. Then count the missing monthly actual values in each year. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-5-answer
+#| echo: true
+cols = ["YTD_TARGET", "YTD_ACTUAL", "MONTHLY_TARGET", "MONTHLY_ACTUAL"]
+perf = pd.read_xml("data/Performance_MNR.xml")
+perf[cols] = perf[cols].apply(lambda s: pd.to_numeric(s.str.replace(",", "")))
+perf["MONTHLY_ACTUAL"].isna().groupby(perf["PERIOD_YEAR"]).sum()
+```
+
+###
+
+The 24 gaps in 2008 belong to the elevator and escalator indicators, which the railroad began reporting only in 2009. Most of the 101 gaps in 2011, and all 24 in 2012, are months after April 2011 that carry a target but no result.
+
+### Exercise 6
+
+Replace the code with code that reads the failed-bank table again, turns its closing dates into dates, and saves it as both `failures.csv` and `failures.parquet`. Read each file back and show the type of the closing date in each. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-6
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads the failed-bank table again, turns its closing dates into dates, and saves it as both failures.csv and failures.parquet. Read each file back and show the type of the closing date in each. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-6-answer
+#| echo: true
+failures = (
+    pd.read_html("data/fdic_failed_bank_list.html")[0]
+    .assign(**{"Closing Date": lambda d: pd.to_datetime(d["Closing Date"])})
+)
+failures.to_csv("failures.csv", index=False)
+failures.to_parquet("failures.parquet")
+print(pd.read_csv("failures.csv")["Closing Date"].dtype)
+print(pd.read_parquet("failures.parquet")["Closing Date"].dtype)
+```
+
+###
+
+The CSV copy brings the closing date back as text, `str`, while the Parquet copy brings it back as a date. CSV and XML store only characters, so a reader must guess each column's type, which is called *type inference*, while binary formats such as Parquet, ORC, and HDF5 store each column's type in the file.
+
+### Exercise 7
+
+In your own words, what is type inference?
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-7
+#| echo: false
+learnr2::question(
+  "In your own words, what is type inference?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Type inference is a reader guessing the type of each column, such as whole number, decimal, date, or text, from the characters in a file that does not record types. One odd value, like a number with a comma, can make it guess text for the whole column.
+
+###
+
+Python's built-in pickle format also keeps types, but the chapter recommends it only for short-term storage, because an object pickled with one version of a library may not load in a later one. The book's own pickled stock prices no longer load in **pandas** 3, which is why this collection ships them as CSV files.
+
+### Exercise 8
+
+Replace the code with code that lists the sheet names in `data/ex1.xlsx` and reads its only sheet into a DataFrame. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-8
+#| echo: false
+learnr2::question(
+  "Replace the code with code that lists the sheet names in data/ex1.xlsx and reads its only sheet into a DataFrame. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-8-answer
+#| echo: true
+xlsx = pd.ExcelFile("data/ex1.xlsx")
+print(xlsx.sheet_names)
+xlsx.parse("Sheet1")
+```
+
+###
+
+The workbook has one sheet, `Sheet1`, and an extra first column, `Unnamed: 0`, holding row labels that were saved along with the data, just like the labels in the CSV text you wrote from `ex5`. Telling the reader that the first column is the index turns it back into row labels.
+
+### Exercise 9
+
+Replace the code with code that asks GitHub's API for the latest issues of the `pandas-dev/pandas` repository, checks that the request succeeded, and saves the reply as `data/pandas_issues.json`. Print how many issues came back and the first one's title. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-9
+#| echo: false
+learnr2::question(
+  "Replace the code with code that asks GitHub's API for the latest issues of the pandas-dev/pandas repository, checks that the request succeeded, and saves the reply as data/pandas_issues.json. Print how many issues came back and the first one's title. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+url = "https://api.github.com/repos/pandas-dev/pandas/issues"
+resp = requests.get(url)
+resp.raise_for_status()
+data = resp.json()
+with open("data/pandas_issues.json", "w") as f:
+    json.dump(data, f)
+print(len(data))
+print(data[0]["title"])
+```
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-9-saved
+#| echo: false
+# The request above was made once, on 28 December 2026 (UTC), and its
+# reply saved as data/pandas_issues.json. This prints the saved reply.
+with open("data/pandas_issues.json") as f:
+    data = json.load(f)
+print(len(data))
+print(data[0]["title"])
+```
+
+###
+
+Your reply will differ from ours, because the API sends the 30 most recently opened issues at the moment you ask. Saving the reply lets later renders reuse it instead of asking again, which keeps your page stable and under GitHub's limit of 60 requests an hour for visitors who are not logged in.
+
+### Exercise 10
+
+Replace the request with code that reads `data/pandas_issues.json` into a DataFrame called `issues`, holding each issue's number, title, and state, and whether it is really a pull request. Count the pull requests. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-10
+#| echo: false
+learnr2::question(
+  "Replace the request with code that reads data/pandas_issues.json into a DataFrame called issues, holding each issue's number, title, and state, and whether it is really a pull request. Count the pull requests. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-10-answer
+#| echo: true
+with open("data/pandas_issues.json") as f:
+    data = json.load(f)
+issues = pd.DataFrame(data, columns=["number", "title", "state"]).assign(
+    pull_request=["pull_request" in issue for issue in data]
+)
+issues["pull_request"].value_counts()
+```
+
+###
+
+Only 5 of the 30 are real issues, because GitHub's issues endpoint also returns pull requests and marks each with an extra `pull_request` field. Quirks like this are spelled out in an API's documentation, so reading it is part of using any web service.
+
+### Exercise 11
+
+Replace the code with code that rebuilds `perf` with numeric target and actual columns, stores it as a table in a SQLite database file, `mta.sqlite`, and uses a SQL query to get each line's average monthly on-time percentage, highest first. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-11
+#| echo: false
+learnr2::question(
+  "Replace the code with code that rebuilds perf with numeric target and actual columns, stores it as a table in a SQLite database file, mta.sqlite, and uses a SQL query to get each line's average monthly on-time percentage, highest first. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-11-answer
+#| echo: true
+cols = ["YTD_TARGET", "YTD_ACTUAL", "MONTHLY_TARGET", "MONTHLY_ACTUAL"]
+perf = pd.read_xml("data/Performance_MNR.xml")
+perf[cols] = perf[cols].apply(lambda s: pd.to_numeric(s.str.replace(",", "")))
+
+con = sqlite3.connect("mta.sqlite")
+perf.to_sql("perf", con, if_exists="replace", index=False)
+pd.read_sql("""
+    SELECT INDICATOR_NAME AS line,
+           ROUND(AVG(MONTHLY_ACTUAL), 2) AS on_time,
+           COUNT(MONTHLY_ACTUAL) AS months
+    FROM perf
+    WHERE INDICATOR_NAME LIKE '%Line - OTP'
+    GROUP BY line
+    ORDER BY on_time DESC
+""", con)
+```
+
+###
+
+Every line has results for 40 months, and their averages range from 98.37 percent on the Harlem Line down to 94.59 on Port Jervis. **pandas** can query a SQLite connection directly, while for server databases such as PostgreSQL it usually goes through **[SQLAlchemy](https://www.sqlalchemy.org/)**, which smooths over the differences between databases.
+
+### Exercise 12
+
+Change the query to return each line's on-time percentage for every month that has one, and draw a line plot with one line per railroad line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-12
+#| echo: false
+learnr2::question(
+  "Change the query to return each line's on-time percentage for every month that has one, and draw a line plot with one line per railroad line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the monthly percentage of trains on time for five Metro-North lines from January 2008 to April 2011. Harlem and Hudson stay near 98 to 99 percent, while Port Jervis dips repeatedly, to about 88 percent in early 2011, and a legend covers part of the lines."
+cols = ["YTD_TARGET", "YTD_ACTUAL", "MONTHLY_TARGET", "MONTHLY_ACTUAL"]
+perf = pd.read_xml("data/Performance_MNR.xml")
+perf[cols] = perf[cols].apply(lambda s: pd.to_numeric(s.str.replace(",", "")))
+
+con = sqlite3.connect("mta.sqlite")
+perf.to_sql("perf", con, if_exists="replace", index=False)
+monthly = pd.read_sql("""
+    SELECT REPLACE(INDICATOR_NAME, ' Line - OTP', '') AS line,
+           printf('%d-%02d-01', PERIOD_YEAR, PERIOD_MONTH) AS month,
+           MONTHLY_ACTUAL AS on_time
+    FROM perf
+    WHERE INDICATOR_NAME LIKE '%Line - OTP' AND MONTHLY_ACTUAL IS NOT NULL
+""", con, parse_dates=["month"])
+
+monthly.pivot(index="month", columns="line", values="on_time").plot()
+plt.show()
+```
+
+###
+
+Port Jervis runs below the other lines in most months and has the deepest dips, while Harlem and Hudson hold steady near 98 percent. The default legend sits on top of the lines, and the axis runs only as low as the data, which exaggerates small differences.
+
+### Exercise 13
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, a percent axis, a legend, a caption naming the source and months, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-13
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, a percent axis, a legend, a caption naming the source and months, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: binary-formats-web-apis-and-databases-13-answer
+#| echo: true
+#| fig-alt: "Line plot of the monthly percentage of trains on time for five Metro-North lines, January 2008 to April 2011, on an axis from 80 to 100 percent. Port Jervis is lowest in most months and fell to 88 percent in January 2011, while the other lines mostly stay between 95 and 99 percent."
+cols = ["YTD_TARGET", "YTD_ACTUAL", "MONTHLY_TARGET", "MONTHLY_ACTUAL"]
+perf = pd.read_xml("data/Performance_MNR.xml")
+perf[cols] = perf[cols].apply(lambda s: pd.to_numeric(s.str.replace(",", "")))
+
+con = sqlite3.connect("mta.sqlite")
+perf.to_sql("perf", con, if_exists="replace", index=False)
+monthly = pd.read_sql("""
+    SELECT REPLACE(INDICATOR_NAME, ' Line - OTP', '') AS line,
+           printf('%d-%02d-01', PERIOD_YEAR, PERIOD_MONTH) AS month,
+           MONTHLY_ACTUAL AS on_time
+    FROM perf
+    WHERE INDICATOR_NAME LIKE '%Line - OTP' AND MONTHLY_ACTUAL IS NOT NULL
+""", con, parse_dates=["month"])
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+monthly.pivot(index="month", columns="line", values="on_time").plot(ax=ax)
+fig.suptitle("Metro-North On-Time Performance by Line, 2008 to 2011", fontweight="bold")
+ax.set_title("Port Jervis trains were on time least often, falling to 88% in January 2011", fontsize=10)
+ax.set_xlabel("Month")
+ax.set_ylabel("Trains on time")
+ax.set_ylim(80, 100)
+ax.set_yticks(range(80, 101, 5))
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.legend(title="Line", frameon=False, loc="lower left", ncols=3)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: Performance_MNR.xml from Python for Data Analysis, 3rd edition (January 2008 to April 2011)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+January 2011 was also New Haven's worst month, at 88.9 percent, so that month hurt more than one line. Every source in this section, XML, Parquet, Excel, a web API, and SQLite, ended as a DataFrame, which is what lets one plot draw on any of them.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: binary-formats-web-apis-and-databases-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the monthly share of trains on time for five Metro-North lines from January 2008 to April 2011. Most lines stay between about 95 and 99 percent, while Port Jervis is usually lowest and fell to 88 percent in January 2011.
+
+###
+
+The book's repository holds six of these MTA feeds, covering the subway, the buses, the bridges and tunnels, and both commuter railroads. The MTA now publishes its performance data on the [New York State open data portal](https://data.ny.gov/), where each dataset can be downloaded as CSV or JSON.
+
+## Summary
+
+This tutorial covered [Chapter 6: Data Loading, Storage, and File Formats](https://wesmckinney.com/book/accessing-data.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You read messy text files, an HTML page, an XML feed, Parquet and Excel files, a saved web API response, and a SQLite database into **pandas**, then plotted US bank failures and commuter-train punctuality.
+
+For more, read the **pandas** user guide on [IO tools](https://pandas.pydata.org/docs/user_guide/io.html), which documents every reader and writer used here, and the [Apache Parquet](https://parquet.apache.org/docs/) documentation.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `data-loading` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your data-loading repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/data-loading/blob/main/work.qmd
+```
+
+###
+
+Your finished page draws on an HTML table and on an XML feed passed through SQLite, but neither plot depends on where its data came from. Loading the data first, then analyzing an ordinary DataFrame, is the separation the chapter's tools make possible.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/data-loading/work.html
+```
+
+###
+
+Getting the data in is usually the first step of an analysis, and the chapters that follow turn to cleaning, reshaping, plotting, and time series. Your page shows two findings from public records, the wave of bank failures after 2008 and the uneven punctuality of Metro-North's lines.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-loading")
+```

@@ -1,0 +1,1022 @@
+---
+title: "Data Wrangling: Join, Combine, and Reshape"
+subtitle: "Hierarchical indexes, joins, concatenation, and long and wide tables, with the book's quarterly US economic data."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 8: Data Wrangling: Join, Combine, and Reshape](https://wesmckinney.com/book/data-wrangling.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will index the book's quarterly US economic data by year and quarter, join and glue tables together, and reshape the data between long and wide forms with **[pandas](https://pandas.pydata.org/docs/)**, finding Okun's law and the 1970s break in the Phillips curve along the way. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-wrangling`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Data Wrangling: Join, Combine, and Reshape"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-wrangling. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Data Wrangling: Join, Combine, and Reshape\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+Data often arrive spread over several files or tables, or laid out in a shape that is awkward to analyze. The chapter's tools combine tables by matching keys, glue them end to end or side by side, and move data between rows and columns.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+**[NumPy](https://numpy.org/doc/stable/)** fits the line in the first finished plot, and **[Matplotlib](https://matplotlib.org/stable/)** draws both plots. All of the joining and reshaping happens in **pandas** itself.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `data-wrangling` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the data-wrangling repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-wrangling $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+This tutorial uses one file, the same `macrodata.csv` as the Preliminaries tutorial, with one row per quarter from 1959 to the third quarter of 2009. The same table ships with **[statsmodels](https://www.statsmodels.org/stable/)** as one of its example datasets.
+
+## Hierarchical indexing and combining
+
+A table can carry more than one level of row labels, which lets two keys, such as year and quarter, index the data together. This section uses that structure to select and summarize the quarterly data, joins two small tables, and glues two series into a table for a plot.
+
+### Exercise 1
+
+Download `macrodata.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-wrangling/data/macrodata.csv` and save it as `data/macrodata.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-1
+#| echo: false
+learnr2::question(
+  "Download macrodata.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-wrangling/data/macrodata.csv and save it as data/macrodata.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-wrangling $ ls data
+macrodata.csv
+```
+
+###
+
+`macrodata.csv` has 14 columns of US measures, among them real GDP, the inflation rate, and the unemployment rate. The **statsmodels** documentation for the same data gives real GDP in billions of chained 2005 dollars, at a seasonally adjusted annual rate.
+
+### Exercise 2
+
+Add a chunk that reads `data/macrodata.csv` into a DataFrame called `macro`, indexed by year and quarter together, keeping only real GDP, inflation, and unemployment. Show its first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/macrodata.csv into a DataFrame called macro, indexed by year and quarter together, keeping only real GDP, inflation, and unemployment. Show its first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-2-answer
+#| echo: true
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    [["realgdp", "infl", "unemp"]]
+)
+macro.head()
+```
+
+###
+
+The index now has two levels, `year` and `quarter`, and a blank in the year column means the same year as the row above. A *hierarchical index* like this lets a two-dimensional table hold data with more dimensions, here time split into years and quarters.
+
+### Exercise 3
+
+Change the code to show all four quarters of 2008, selecting them by the year alone. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-3
+#| echo: false
+learnr2::question(
+  "Change the code to show all four quarters of 2008, selecting them by the year alone. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-3-answer
+#| echo: true
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    [["realgdp", "infl", "unemp"]]
+)
+macro.loc[2008]
+```
+
+###
+
+Selecting by the outer level alone returns the four quarters of 2008, with the inner level as the remaining index. Real GDP fell in the third and fourth quarters while unemployment climbed from 4.9 to 6.9 percent, the start of the Great Recession.
+
+### Exercise 4
+
+Change the code to select the fourth quarter of every year, using the inner level of the index, and show the last five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-4
+#| echo: false
+learnr2::question(
+  "Change the code to select the fourth quarter of every year, using the inner level of the index, and show the last five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-4-answer
+#| echo: true
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    [["realgdp", "infl", "unemp"]]
+)
+macro.xs(4, level="quarter").tail()
+```
+
+###
+
+Selecting on the inner level gives one row per year, and the last one is 2008, because the data stop after the third quarter of 2009. Inflation in the fourth quarter of 2008 was -8.79 percent at an annual rate, as prices fell sharply that quarter.
+
+### Exercise 5
+
+Change the code to turn the unemployment rate into a table with one row per year and one column per quarter, and show its last five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-5
+#| echo: false
+learnr2::question(
+  "Change the code to turn the unemployment rate into a table with one row per year and one column per quarter, and show its last five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-5-answer
+#| echo: true
+macro = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    [["realgdp", "infl", "unemp"]]
+)
+macro["unemp"].unstack().tail()
+```
+
+###
+
+Moving the inner level of the index into the columns, called unstacking, gives a grid of years by quarters, and the missing fourth quarter of 2009 appears as `NaN`. Stacking does the reverse, folding columns back into an inner level of the index.
+
+### Exercise 6
+
+Change the code to compute, for each year, the average unemployment and inflation and the number of quarters behind those averages, grouping on the year level of the index. Show the last five years. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-6
+#| echo: false
+learnr2::question(
+  "Change the code to compute, for each year, the average unemployment and inflation and the number of quarters behind those averages, grouping on the year level of the index. Show the last five years. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-6-answer
+#| echo: true
+(
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    .groupby(level="year")
+    .agg(unemp=("unemp", "mean"), infl=("infl", "mean"), quarters=("unemp", "size"))
+    .tail()
+)
+```
+
+###
+
+Grouping on a level of the index gives yearly summaries, and the counts show that 2009 rests on only three quarters. Its average unemployment of about 8.97 percent leaves out the year's last quarter, so comparing it with full years mixes unlike things.
+
+### Exercise 7
+
+Replace the code with the chapter's two small tables: `df1`, with `key` b, b, a, c, a, a, b and `data1` 0 to 6, and `df2`, with `key` a, b, d and `data2` 0 to 2. Join them on `key`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-7
+#| echo: false
+learnr2::question(
+  "Replace the code with the chapter's two small tables: df1, with key b, b, a, c, a, a, b and data1 0 to 6, and df2, with key a, b, d and data2 0 to 2. Join them on key. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-7-answer
+#| echo: true
+df1 = pd.DataFrame({"key": ["b", "b", "a", "c", "a", "a", "b"], "data1": range(7)})
+df2 = pd.DataFrame({"key": ["a", "b", "d"], "data2": range(3)})
+pd.merge(df1, df2, on="key")
+```
+
+###
+
+A join links the rows of two tables that share a key value, as in a SQL database. Each b and a row of `df1` found its single partner in `df2`, which makes this a many-to-one join, while c and d, each in only one table, dropped out of this default inner join.
+
+### Exercise 8
+
+Change the join so that it keeps every key found in either table. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-8
+#| echo: false
+learnr2::question(
+  "Change the join so that it keeps every key found in either table. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-8-answer
+#| echo: true
+df1 = pd.DataFrame({"key": ["b", "b", "a", "c", "a", "a", "b"], "data1": range(7)})
+df2 = pd.DataFrame({"key": ["a", "b", "d"], "data2": range(3)})
+pd.merge(df1, df2, on="key", how="outer")
+```
+
+###
+
+An outer join keeps every key from either table, so c and d return with `NaN` where the other table had nothing, and **pandas** 3 sorts the result by key. The whole numbers turned into decimals to make room for `NaN`, which the nullable `Int64` type from the Data Cleaning and Preparation tutorial would avoid.
+
+### Exercise 9
+
+Replace the code with code that takes yearly averages of real GDP and unemployment, keeping only complete years. Put the percent GDP growth, `gdp_growth`, beside the change in unemployment, `unemp_change`. Drop missing rows, show the first five, and print the correlation. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-9
+#| echo: false
+learnr2::question(
+  "Replace the code with code that takes yearly averages of real GDP and unemployment, keeping only complete years. Put the percent GDP growth, gdp_growth, beside the change in unemployment, unemp_change. Drop missing rows, show the first five, and print the correlation. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-9-answer
+#| echo: true
+annual = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    .groupby(level="year")
+    .agg(realgdp=("realgdp", "mean"), unemp=("unemp", "mean"), quarters=("unemp", "size"))
+    .query("quarters == 4")
+)
+okun = pd.concat(
+    [annual["realgdp"].pct_change() * 100, annual["unemp"].diff()],
+    axis="columns", keys=["gdp_growth", "unemp_change"]
+).dropna()
+print(okun.head().round(2))
+okun.corr().round(2)
+```
+
+###
+
+Gluing the two Series side by side made a table whose columns take their names from the keys, with one row per year from 1960 on. A correlation of -0.85 says that years of fast growth were, with few exceptions, years when unemployment fell.
+
+### Exercise 10
+
+Change the code to draw a scatter plot of the change in unemployment against GDP growth. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-10
+#| echo: false
+learnr2::question(
+  "Change the code to draw a scatter plot of the change in unemployment against GDP growth. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-10-answer
+#| echo: true
+#| fig-alt: "Scatter plot of the yearly change in the US unemployment rate against yearly growth in real GDP, one point per year from 1960 to 2008. The points slope downward, and one point near zero growth shows unemployment rising by almost 3 points."
+annual = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    .groupby(level="year")
+    .agg(realgdp=("realgdp", "mean"), unemp=("unemp", "mean"), quarters=("unemp", "size"))
+    .query("quarters == 4")
+)
+okun = pd.concat(
+    [annual["realgdp"].pct_change() * 100, annual["unemp"].diff()],
+    axis="columns", keys=["gdp_growth", "unemp_change"]
+).dropna()
+okun.plot.scatter(x="gdp_growth", y="unemp_change")
+plt.show()
+```
+
+###
+
+The points fall from upper left to lower right: weak years raised unemployment and strong years lowered it. The highest point, a rise of almost 3 points in unemployment with growth near zero, is 1975.
+
+### Exercise 11
+
+Add a straight line fitted to the points. Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-11
+#| echo: false
+learnr2::question(
+  "Add a straight line fitted to the points. Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: hierarchical-indexing-and-combining-11-answer
+#| echo: true
+#| fig-alt: "Scatter plot of the yearly change in the US unemployment rate against yearly growth in average real GDP, 1960 to 2008, with a fitted line. Each extra point of GDP growth went with 0.37 points less unemployment."
+annual = (
+    pd.read_csv("data/macrodata.csv")
+    .set_index(["year", "quarter"])
+    .groupby(level="year")
+    .agg(realgdp=("realgdp", "mean"), unemp=("unemp", "mean"), quarters=("unemp", "size"))
+    .query("quarters == 4")
+)
+okun = pd.concat(
+    [annual["realgdp"].pct_change() * 100, annual["unemp"].diff()],
+    axis="columns", keys=["gdp_growth", "unemp_change"]
+).dropna()
+slope, intercept = np.polyfit(okun["gdp_growth"], okun["unemp_change"], 1)
+growth = np.linspace(okun["gdp_growth"].min(), okun["gdp_growth"].max(), 100)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.scatter(okun["gdp_growth"], okun["unemp_change"], alpha=0.7)
+ax.plot(growth, intercept + slope * growth, color="black")
+ax.axhline(0, color="gray", linewidth=0.8)
+fig.suptitle("Okun's Law: US Growth and Unemployment, 1960 to 2008", fontweight="bold")
+ax.set_title(f"Each extra point of GDP growth went with {-slope:.2f} points less unemployment", fontsize=10)
+ax.set_xlabel("Growth in average real GDP from the year before")
+ax.set_ylabel("Change in unemployment rate (points)")
+ax.xaxis.set_major_formatter("{x:.0f}%")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (annual averages, 1959 to 2008)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The fitted line crosses zero near 3.3 percent growth, so in these years the economy had to grow about that fast just to hold unemployment steady. The economist Arthur Okun described this relationship in 1962, and it has carried his name ever since.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The scatter plot shows, for each year from 1960 to 2008, the change in the US unemployment rate against the growth in average real GDP, with a fitted line. The points slope down, and each extra point of growth went with about 0.37 points less unemployment.
+
+###
+
+Okun's law is a pattern in the data, not a law of nature, and its slope differs across countries and decades. Its rough rule, that growth below the usual pace raises unemployment, is one that forecasters still use.
+
+### Exercise 13
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add Okun's law analysis
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: hierarchical-indexing-and-combining-13
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add Okun's law analysis\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-wrangling $ git log --oneline -3
+b4e17f2 Add Okun's law analysis
+0c9a3d5 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Joining on row labels instead of columns, and patching the gaps in one table with values from another, are two more ways of combining data that the chapter covers.
+
+## Reshaping and pivoting
+
+The same numbers can be laid out wide, one column per measure, or long, one row per measurement. This section reshapes the quarterly data from one layout to the other and back, then uses the wide layout to plot inflation against unemployment.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that builds `wide` from `data/macrodata.csv`: real GDP, inflation, and unemployment, indexed by `date`, the first day of each quarter, with column labels named `item`. Show five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: reshaping-and-pivoting-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that builds wide from data/macrodata.csv: real GDP, inflation, and unemployment, indexed by date, the first day of each quarter, with column labels named item. Show five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-1-answer
+#| echo: true
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+wide.head()
+```
+
+###
+
+Each row is now a date, the first day of a quarter, built from the year and quarter columns, and the name `item` sits above the column labels. A date index is the usual layout for several time series measured at the same moments.
+
+### Exercise 2
+
+Change the code to reshape `wide` into a DataFrame called `long_data`, with one row per quarter and item and columns `date`, `item`, and `value`. Print its size and show its first six rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: reshaping-and-pivoting-2
+#| echo: false
+learnr2::question(
+  "Change the code to reshape wide into a DataFrame called long_data, with one row per quarter and item and columns date, item, and value. Print its size and show its first six rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-2-answer
+#| echo: true
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+long_data = wide.stack().reset_index(name="value")
+print(long_data.shape)
+long_data.head(6)
+```
+
+###
+
+`long_data` has 609 rows, three for each of the 203 quarters, and every row holds a single measurement. This *long format* is how databases often store many time series, because a new item needs new rows, not a new column.
+
+### Exercise 3
+
+In your own words, what is long format?
+
+```{r}
+#| label: reshaping-and-pivoting-3
+#| echo: false
+learnr2::question(
+  "In your own words, what is long format?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Long format is a layout in which each row holds one measurement, with columns saying what was measured and when, such as date, item, and value. Adding a new kind of measurement adds rows rather than a new column.
+
+###
+
+In long format, date and item together identify each row, so they act as the table's key, much like a primary key in a relational database. Wide format, with one column per item, is usually easier for computing and plotting.
+
+### Exercise 4
+
+Change the code to turn `long_data` back into a wide table, with one row per date and one column per item. Show its first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: reshaping-and-pivoting-4
+#| echo: false
+learnr2::question(
+  "Change the code to turn long_data back into a wide table, with one row per date and one column per item. Show its first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-4-answer
+#| echo: true
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+long_data = wide.stack().reset_index(name="value")
+long_data.pivot(index="date", columns="item", values="value").head()
+```
+
+###
+
+Pivoting the long table restores one row per date, with the same numbers as `wide`. The columns now come in alphabetical order, `infl`, `realgdp`, `unemp`, because pivoting sorts the new column labels.
+
+### Exercise 5
+
+Make the long table a second way: move the date in `wide` into a column, then melt the three item columns into one, keeping `date` as the identifier. Print its size and show three rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: reshaping-and-pivoting-5
+#| echo: false
+learnr2::question(
+  "Make the long table a second way: move the date in wide into a column, then melt the three item columns into one, keeping date as the identifier. Print its size and show three rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-5-answer
+#| echo: true
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+melted = wide.reset_index().melt(id_vars="date")
+print(melted.shape)
+melted.head(3)
+```
+
+###
+
+Melting gives the same 609 rows as stacking, but ordered by item instead of by date, so all of real GDP comes first. Melting suits a table whose identifiers are ordinary columns, while stacking works on the row and column labels.
+
+### Exercise 6
+
+Replace the melt with code that keeps the quarters of `wide` from 1960 on, adds a `decade` column such as 1960 or 1970, and shows the average inflation and unemployment in each decade. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: reshaping-and-pivoting-6
+#| echo: false
+learnr2::question(
+  "Replace the melt with code that keeps the quarters of wide from 1960 on, adds a decade column such as 1960 or 1970, and shows the average inflation and unemployment in each decade. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-6-answer
+#| echo: true
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+(
+    wide.loc["1960":]
+    .assign(decade=lambda d: d.index.year // 10 * 10)
+    .groupby("decade")[["infl", "unemp"]]
+    .mean()
+    .round(2)
+)
+```
+
+###
+
+In the 1960s inflation averaged 2.55 percent with unemployment at 4.78, but in the 1970s both were higher, at 7.22 and 6.22. A simple trade-off, lower unemployment bought with higher inflation, cannot explain a decade that had more of both.
+
+### Exercise 7
+
+Change the code to draw a scatter plot of inflation against unemployment for every quarter from 1960 on, with a different color for each decade. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reshaping-and-pivoting-7
+#| echo: false
+learnr2::question(
+  "Change the code to draw a scatter plot of inflation against unemployment for every quarter from 1960 on, with a different color for each decade. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-7-answer
+#| echo: true
+#| fig-alt: "Scatter plot of quarterly US inflation against unemployment from 1960 to 2009, colored by decade. The 1960s points form a downward curve at low unemployment, while many 1970s points sit higher, some above 10 percent inflation."
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+recent = wide.loc["1960":].assign(decade=lambda d: d.index.year // 10 * 10)
+
+fig, ax = plt.subplots()
+for decade, quarters in recent.groupby("decade"):
+    ax.scatter(quarters["unemp"], quarters["infl"], label=decade)
+ax.legend()
+plt.show()
+```
+
+###
+
+The 1960s points trace a downward curve, while the 1970s points float above it. The legend shows the decades as bare numbers, such as 1960, and the axes have no labels or units.
+
+### Exercise 8
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, percent axes, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reshaping-and-pivoting-8
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, percent axes, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: reshaping-and-pivoting-8-answer
+#| echo: true
+#| fig-alt: "Scatter plot of quarterly US inflation against unemployment from 1960 to 2009, one color per decade. Inflation averaged 7.2 percent in the 1970s, with more unemployment than in the 1960s, so the 1970s points sit above the 1960s curve."
+data = pd.read_csv("data/macrodata.csv")
+dates = pd.PeriodIndex.from_fields(
+    year=data["year"], quarter=data["quarter"], freq="Q"
+).to_timestamp()
+wide = (
+    data[["realgdp", "infl", "unemp"]]
+    .set_axis(dates.rename("date"))
+    .rename_axis(columns="item")
+)
+recent = wide.loc["1960":].assign(decade=lambda d: d.index.year // 10 * 10)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+for decade, quarters in recent.groupby("decade"):
+    ax.scatter(quarters["unemp"], quarters["infl"], label=f"{decade}s", alpha=0.7)
+ax.axhline(0, color="gray", linewidth=0.8)
+fig.suptitle("US Inflation and Unemployment by Decade, 1960 to 2009", fontweight="bold")
+ax.set_title("Inflation averaged 7.2% in the 1970s, even with more unemployment than the 1960s", fontsize=10)
+ax.set_xlabel("Unemployment rate")
+ax.set_ylabel("Inflation rate (annualized)")
+ax.xaxis.set_major_formatter("{x:.0f}%")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.legend(title="Decade", frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1960 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The *Phillips curve*, named for the economist Bill Phillips, describes the trade-off the 1960s points show, with lower unemployment coming with higher inflation. The 1970s, when both rose together, gave the word stagflation its fame.
+
+### Exercise 9
+
+Describe what this graphic shows.
+
+```{r}
+#| label: reshaping-and-pivoting-9
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The scatter plot shows quarterly US inflation against the unemployment rate from 1960 to 2009, with a color for each decade. The 1960s points slope downward at low unemployment, while the 1970s points sit higher, as inflation averaged 7.2 percent despite more unemployment.
+
+###
+
+The plot needed the wide layout, with inflation and unemployment side by side in each row, while the long layout was better for storing the series. Choosing the layout that suits the next step is most of what reshaping is about.
+
+## Summary
+
+This tutorial covered [Chapter 8: Data Wrangling: Join, Combine, and Reshape](https://wesmckinney.com/book/data-wrangling.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You indexed the book's quarterly US economic data by year and quarter, joined and glued tables together, and reshaped the data between long and wide forms with **pandas**, finding Okun's law and the 1970s break in the Phillips curve along the way.
+
+For more, read the **pandas** user guide pages on [merging, joining, and concatenating](https://pandas.pydata.org/docs/user_guide/merging.html) and [reshaping and pivot tables](https://pandas.pydata.org/docs/user_guide/reshaping.html), and Hadley Wickham's paper ["Tidy Data"](https://doi.org/10.18637/jss.v059.i10).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `data-wrangling` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your data-wrangling repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/data-wrangling/blob/main/work.qmd
+```
+
+###
+
+Your page shows two relationships from the same quarterly data: Okun's law, linking growth and unemployment, and the 1970s break in the Phillips curve. Both came from rearranging the table, first into yearly summaries and then into a wide layout for plotting.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/data-wrangling/work.html
+```
+
+###
+
+The book's next chapter turns to plotting with **Matplotlib** and **[seaborn](https://seaborn.pydata.org/)**, which work best on tables with one variable per column. Wickham's paper on tidy data, linked above, gives the reasoning behind keeping one variable per column and one observation per row.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-wrangling")
+```
