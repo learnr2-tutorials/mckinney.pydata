@@ -103,7 +103,7 @@ shares with the chapter, ignoring code chunks. Rewrite every run marked
 `COPIED`. A run that is only a list of the chapter’s example values,
 such as `1 2 0 4 6 5 2 1`, is data, not prose, and may stay. Run it once
 more with a run length of 6 (`... <page>.txt 6`) and reword any whole
-clause it finds. Both written tutorials pass at 8, and at 6 only example
+clause it finds. The written tutorials pass at 8, and at 6 only example
 values and common technical phrases remain.
 
 ## Language and versions
@@ -128,14 +128,32 @@ to both the workflow’s `pip install` line and `SystemRequirements`.
 **The book’s versions are older.** The book used Python 3.10 and was
 updated for **pandas** 2.0 (its repository pins `pandas==2.0.3`). Follow
 current behavior (guide §7, *Not its outdated code*). Differences met so
-far, and likely ones:
+far, and likely ones. The departures the written tutorials make from the
+book’s code and output, as their drops say:
+
+- `preliminaries`: a text column has the type `str`, where the book
+  shows `object`.
+- `pandas-basics`: chained assignment such as `frame["pop"][0] = 1` no
+  longer changes `frame`; use `frame.loc[0, "pop"] = 1`. The Yahoo
+  pickles do not load, so the files are CSV.
+- `data-cleaning`: `str` instead of `object` for text in a mixed frame,
+  and a missing string compared with `str.contains` gives `False` where
+  the book shows `NaN`. A categorical of 10 million labels takes far
+  less memory than the book’s object strings, because the text type is
+  built on **pyarrow**.
+- `data-wrangling`: an outer join sorts the result by key.
+- `time-series`: parsed dates are `datetime64[us]`, where the book’s
+  older output shows nanoseconds.
+
+Also met:
 
 - **pandas 3 text columns** have the type `str`, where the book shows
   `object`. A drop in `preliminaries` points this out.
 - **pandas 3 copy-on-write**: chained assignment such as
   `df["a"][0] = 1` no longer changes `df`. Use `df.loc[0, "a"] = 1`.
 - **Old pickles**: the book’s `yahoo_price.pkl` and `yahoo_volume.pkl`
-  do not load in **pandas** 3. Convert them to CSV (see `PLAN.md`).
+  do not load in **pandas** 3, so `pandas-basics` ships them as CSV.
+  `data-loading` says so in a drop.
 - Use `np.random.default_rng(seed)`, as the 3rd edition does, never the
   legacy `np.random.seed()`.
 
@@ -212,21 +230,36 @@ plt.show()
 
 ## Data
 
-All data come from the book’s repository (MIT). Each file ships once, in
-the `data/` of the first tutorial that uses it, with a line in that
-tutorial’s `data/README.txt` giving its source path and what it holds.
-Later tutorials copy it in their setup chunk with
-[`system.file()`](https://rdrr.io/r/base/system.file.html) and point
-their download prompt at the home tutorial’s URL (guide §6, *Data
-handling*).
+Most data come from the book’s repository (MIT); a few files are public
+data from another body, named in the tutorial’s `data/README.txt` and in
+`inst/COPYRIGHTS`. **Every tutorial ships its own copy of each data file
+it uses, in its own `data/` folder**, with a line in its
+`data/README.txt` giving the source path and what the file holds.
+Nothing is shared between tutorials through
+[`system.file()`](https://rdrr.io/r/base/system.file.html), and each
+tutorial’s download prompt points at its own files. A copy that is
+identical to another tutorial’s says so in its README line. `PLAN.md`
+lists each tutorial’s data.
 
-| File            | Home tutorial       | Also used by (plan) |
-|-----------------|---------------------|---------------------|
-| `tips.csv`      | `preliminaries` (1) | 9, 10               |
-| `macrodata.csv` | `preliminaries` (1) | 8, 9, 11            |
+### Large data
 
-`PLAN.md` lists the data planned for the rest, and the large files that
-need a decision before they ship.
+The large datasets keep every row and ship compressed, so each
+tutorial’s data stay under 5 MB:
+
+| Tutorial | File | Format |
+|----|----|----|
+| `baby-names` | `babynames.tar.xz` | The 131 yearly files `yob1880.txt` to `yob2010.txt` byte for byte, plus the SSA’s `NationalReadMe.pdf`, in one xz-compressed tar archive (4.7 MB). `tarfile` reads them without unpacking. |
+| `usda-food` | `database.json.gz` | The repository’s 31 MB `database.json` byte for byte, gzipped (1.5 MB). `gzip` and `json` read it. |
+| `fec-donations` | `fec.csv.xz` | All 1,001,731 rows in the original order, but 5 of the 16 columns (candidate, state, employer, occupation, amount), as an xz-compressed CSV (4.5 MB). Pandas reads it directly. |
+| `pandas-basics` | `yahoo_price.csv`, `yahoo_volume.csv` | The book’s Yahoo pickles, which **pandas** 3 cannot load, converted once to CSV with **pandas** 2.2.3, every row and column kept. |
+
+### MovieLens
+
+The chapter 7 example data, MovieLens `movies.dat`, may not be
+redistributed (GroupLens requires permission). `data-cleaning` therefore
+uses the FDIC failed-bank list, `fdic_failed_bank_list.html`, in its
+place for the same techniques. The `movielens` tutorial (14) is on hold
+for the same reason.
 
 ## Departures from the guide and style rules
 
@@ -237,8 +270,8 @@ need a decision before they ship.
 - **Chapter 13 becomes five tutorials, and the appendices are included**
   (guide §7, *One tutorial per chapter*). Chapter 13 is five unrelated
   analyses of five datasets, so each section is a tutorial (orderings 13
-  to 17). The appendices follow (18, 19). From 13 on, `ordering` is not
-  the chapter number.
+  to 17; 14, MovieLens, is on hold). The appendices follow (18, 19).
+  From 13 on, `ordering` is not the chapter number.
 - **Chapter 1 uses data the chapter does not** (guide §7, *Its data*).
   The chapter has no dataset and no code, but it describes the book’s
   data and the libraries. Its tutorial uses two of the book’s own files,

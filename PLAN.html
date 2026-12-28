@@ -35,7 +35,7 @@
 <div id="plan-mckinneypydata" class="section level1">
 
 <p>One row per tutorial, in <code>ordering</code>. Read <a href="PROJECT-GUIDE.html"><code>PROJECT-GUIDE.md</code></a> first, and copy the reference tutorial, <code>inst/tutorials/preliminaries/</code>. Book pages are <code>https://wesmckinney.com/book/&lt;page&gt;.html</code>. Data paths under “Source” are in the book’s repository, <a href="https://github.com/wesm/pydata-book" class="external-link">wesm/pydata-book</a>, <code>3rd-edition</code> branch.</p>
-<p><strong>Status:</strong> 1 and 2 are written. 3 to 19 are planned.</p>
+<p><strong>Status:</strong> 1 to 13 and 15 to 19 are written. 14 (<code>movielens</code>) is on hold for a licensing decision: GroupLens does not allow redistribution of the MovieLens data without permission.</p>
 <div class="section level2">
 <h2 id="how-chapters-map-to-tutorials">How chapters map to tutorials<a class="anchor" aria-label="anchor" href="#how-chapters-map-to-tutorials"></a></h2>
 <ul><li>
@@ -51,12 +51,13 @@
 </ul></div>
 <div class="section level2">
 <h2 id="tutorials">Tutorials<a class="anchor" aria-label="anchor" href="#tutorials"></a></h2>
-<table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>#</th>
+<table style="width:100%;" class="table"><colgroup><col width="14%"><col width="14%"><col width="14%"><col width="14%"><col width="14%"><col width="14%"><col width="14%"></colgroup><thead><tr><th>#</th>
 <th>Slug</th>
 <th>Title</th>
 <th>Chapter</th>
 <th>Topic 1 and its data</th>
 <th>Topic 2 and its data</th>
+<th>Status</th>
 </tr></thead><tbody><tr><td>1</td>
 <td><code>preliminaries</code></td>
 <td>Preliminaries</td>
@@ -65,6 +66,7 @@
 <strong>Structured data and the essential libraries</strong> (1.1–1.3): column types, counts, tip percentages, and a fitted line with <strong>pandas</strong>, <strong>NumPy</strong>, <strong>Matplotlib</strong>. <code>tips.csv</code> (<code>examples/tips.csv</code>).</td>
 <td>
 <strong>Setup, display settings, and the book’s data</strong> (1.4–1.6): library versions, the 1959 Q1 placeholder in <code>infl</code>, NumPy print options, unemployment and inflation over time. <code>macrodata.csv</code> (<code>examples/macrodata.csv</code>).</td>
+<td>Written</td>
 </tr><tr><td>2</td>
 <td><code>python-basics</code></td>
 <td>Python Language Basics, IPython, and Jupyter Notebooks</td>
@@ -73,6 +75,7 @@
 <strong>Language semantics, numbers, and strings</strong> (2.1–2.3, through Bytes and Unicode): a script run with <code>python</code>, introspection, references, mutability, strong typing, integer and float arithmetic, f-strings, bytes per encoding. The chapter’s own example values; no dataset.</td>
 <td>
 <strong>Booleans, dates, and control flow</strong> (rest of 2.3): casting, <code>None</code>, <code>datetime</code> and <code>timedelta</code>, <code>for</code>/<code>continue</code>/<code><a href="https://rdrr.io/r/base/Control.html" class="external-link">break</a></code>, <code>while</code>, <code>range</code>, and the memory of a range versus a list. The chapter’s own example values; no dataset.</td>
+<td>Written</td>
 </tr><tr><td>3</td>
 <td><code>builtin-data-structures</code></td>
 <td>Built-In Data Structures, Functions, and Files</td>
@@ -81,6 +84,7 @@
 <strong>Data structures and sequences</strong> (3.1): tuples, lists, dicts, sets, <code>enumerate</code>/<code>zip</code>/<code>sorted</code>, comprehensions. The chapter’s word lists (for example grouping words by first letter, lengths of strings) as made-up data.</td>
 <td>
 <strong>Functions and files</strong> (3.2–3.3): the chapter’s state-name cleaning functions, lambdas, generators, exceptions, then reading <code>segismundo.txt</code> (<code>examples/segismundo.txt</code>) as text and bytes, counting characters versus bytes per line.</td>
+<td>Written</td>
 </tr><tr><td>4</td>
 <td><code>numpy-basics</code></td>
 <td>NumPy Basics: Arrays and Vectorized Computation</td>
@@ -89,6 +93,7 @@
 <strong>Arrays, indexing, and ufuncs</strong> (4.1–4.4): dtypes, slicing as views, boolean indexing with the chapter’s <code>names</code> and <code>data</code> arrays, <code>default_rng(seed=12345)</code>, ufuncs, <code>where</code>, ends on the <code>sqrt(x^2 + y^2)</code> grid image. Made-up and simulated arrays.</td>
 <td>
 <strong>Random walks</strong> (4.5–4.7): one 1,000-step walk and its first crossing of 10, then 5,000 walks at once (seed 12345), crossing-time distribution. Simulation, as in the chapter.</td>
+<td>Written</td>
 </tr><tr><td>5</td>
 <td><code>pandas-basics</code></td>
 <td>Getting Started with pandas</td>
@@ -97,6 +102,7 @@
 <strong>Series, DataFrames, and essential functionality</strong> (5.1–5.2): the chapter’s state-population Series and state/year frames, reindexing, dropping, <code>loc</code>/<code>iloc</code>, alignment, sorting and ranking. Made-up data from the chapter.</td>
 <td>
 <strong>Descriptive statistics</strong> (5.3): returns, correlation, and covariance of the Yahoo stock data, then value counts and membership. <code>yahoo_price.pkl</code> and <code>yahoo_volume.pkl</code> (<code>examples/</code>).</td>
+<td>Written</td>
 </tr><tr><td>6</td>
 <td><code>data-loading</code></td>
 <td>Data Loading, Storage, and File Formats</td>
@@ -105,14 +111,16 @@
 <strong>Text formats</strong> (6.1): <code>ex1.csv</code> to <code>ex7.csv</code>, <code>ex6.csv</code> in pieces, <code>example.json</code>, then the FDIC failed-bank table from <code>fdic_failed_bank_list.html</code>, ending on failures by year. All in <code>examples/</code>.</td>
 <td>
 <strong>Binary formats, web APIs, and databases</strong> (6.1 XML, 6.2–6.4): the MTA <code>Performance_MNR.xml</code> (<code>datasets/mta_perf/</code>), the failed-bank table round-tripped through Parquet, Excel (<code>ex1.xlsx</code>), and SQLite, and one saved GitHub API request (pandas issues).</td>
+<td>Written</td>
 </tr><tr><td>7</td>
 <td><code>data-cleaning</code></td>
 <td>Data Cleaning and Preparation</td>
 <td><a href="https://wesmckinney.com/book/data-cleaning.html" class="external-link">Ch 7</a></td>
 <td>
-<strong>Missing data and transformation</strong> (7.1–7.2): dropping and filling, duplicates, mapping, binning ages, outliers, sampling, ending on genre indicator counts from MovieLens <code>movies.dat</code> (<code>datasets/movielens/</code>).</td>
+<strong>Missing data and transformation</strong> (7.1–7.2): dropping and filling, duplicates, mapping, binning ages, outliers, sampling, on the FDIC failed-bank list (<code>fdic_failed_bank_list.html</code>, 547 banks), in place of the chapter’s MovieLens genre indicators, because MovieLens may not be redistributed.</td>
 <td>
 <strong>Extension types, strings, and categoricals</strong> (7.3–7.5): nullable types, string methods and the chapter’s email regex, then categoricals, ending on the memory of 10 million labels as strings versus a categorical. Made-up data from the chapter.</td>
+<td>Written</td>
 </tr><tr><td>8</td>
 <td><code>data-wrangling</code></td>
 <td>Data Wrangling: Join, Combine, and Reshape</td>
@@ -121,6 +129,7 @@
 <strong>Hierarchical indexing and combining</strong> (8.1–8.2): MultiIndex, summaries by level, merges and concatenation, using the chapter’s frames and <code>macrodata.csv</code> indexed by year and quarter.</td>
 <td>
 <strong>Reshaping and pivoting</strong> (8.3): <code>macrodata.csv</code> long to wide and back, as the chapter does with <code>realgdp</code>, <code>infl</code>, <code>unemp</code>. <code>macrodata.csv</code> is shipped by tutorial 1.</td>
+<td>Written</td>
 </tr><tr><td>9</td>
 <td><code>plotting-and-visualization</code></td>
 <td>Plotting and Visualization</td>
@@ -129,6 +138,7 @@
 <strong>The Matplotlib API</strong> (9.1): figures and subplots, styles, ticks and legends, the annotated S&amp;P 500 crisis plot. <code>spx.csv</code> (<code>examples/spx.csv</code>).</td>
 <td>
 <strong>Plotting with pandas and seaborn</strong> (9.2–9.3): bar plots of party size, tip-percentage bars, histograms and density, facet grids, a regression of log-differenced <code>macrodata.csv</code> series. <code>tips.csv</code> and <code>macrodata.csv</code> from tutorial 1.</td>
+<td>Written</td>
 </tr><tr><td>10</td>
 <td><code>data-aggregation</code></td>
 <td>Data Aggregation and Group Operations</td>
@@ -137,6 +147,7 @@
 <strong>GroupBy and aggregation</strong> (10.1–10.2, with 10.5 pivot tables moved up): tip percentage by day and smoker, several functions at once, pivot tables and crosstabs. <code>tips.csv</code> from tutorial 1.</td>
 <td>
 <strong>Apply and transforms</strong> (10.3–10.4): top tips per group, then yearly correlation of each stock with the S&amp;P 500 and group-wise regression. <code>stock_px.csv</code> (<code>examples/stock_px.csv</code>).</td>
+<td>Written</td>
 </tr><tr><td>11</td>
 <td><code>time-series</code></td>
 <td>Time Series</td>
@@ -145,6 +156,7 @@
 <strong>Dates, ranges, periods, and time zones</strong> (11.1–11.5): parsing, <code>date_range</code>, shifting, time zones, and a <code>PeriodIndex</code> built from <code>macrodata.csv</code> year and quarter. <code>macrodata.csv</code> from tutorial 1.</td>
 <td>
 <strong>Resampling and moving windows</strong> (11.6–11.7): resample, rolling and exponentially weighted means, rolling correlation with SPX. <code>stock_px.csv</code> from tutorial 10.</td>
+<td>Written</td>
 </tr><tr><td>12</td>
 <td><code>modeling-libraries</code></td>
 <td>Introduction to Modeling Libraries in Python</td>
@@ -153,6 +165,7 @@
 <strong>pandas, Patsy, and statsmodels</strong> (12.1–12.3): model matrices from a DataFrame, formulas, OLS on the chapter’s simulated data, and the simulated AR process. Simulation, as in the chapter.</td>
 <td>
 <strong>scikit-learn</strong> (12.4): Titanic survival, median-imputed age, logistic regression, cross-validated accuracy. <code>train.csv</code> and <code>test.csv</code> (<code>datasets/titanic/</code>).</td>
+<td>Written</td>
 </tr><tr><td>13</td>
 <td><code>bitly-data</code></td>
 <td>Bitly Data from 1.USA.gov</td>
@@ -161,6 +174,7 @@
 <strong>Counting time zones in pure Python</strong> (13.1): parse the JSON lines, count time zones with dicts and <code>Counter</code>. <code>example.txt</code> (<code>datasets/bitly_usagov/</code>).</td>
 <td>
 <strong>Counting time zones with pandas</strong> (13.1): the same counts in a DataFrame, missing and empty zones, Windows versus non-Windows agents by top time zone. Same file.</td>
+<td>Written</td>
 </tr><tr><td>14</td>
 <td><code>movielens</code></td>
 <td>MovieLens 1M Dataset</td>
@@ -169,6 +183,7 @@
 <strong>Merging ratings, users, and movies</strong> (13.2): the three tables joined, mean rating by gender for titles with 250 or more ratings. <code>movies.dat</code>, <code>ratings.dat</code>, <code>users.dat</code> (<code>datasets/movielens/</code>).</td>
 <td>
 <strong>Measuring rating disagreement</strong> (13.2): gender gap in mean rating, standard deviation of ratings by title, genre breakdowns. Same files.</td>
+<td>On hold</td>
 </tr><tr><td>15</td>
 <td><code>baby-names</code></td>
 <td>US Baby Names 1880–2010</td>
@@ -177,6 +192,7 @@
 <strong>Assembling and summarizing names</strong> (13.3): 131 yearly files combined, births by sex and year, each name’s share, top 1,000. <code>yob1880.txt</code> to <code>yob2010.txt</code> (<code>datasets/babynames/</code>).</td>
 <td>
 <strong>Analyzing naming trends</strong> (13.3): rising diversity of names, the last-letter revolution, names that changed from boys’ to girls’. Same files.</td>
+<td>Written</td>
 </tr><tr><td>16</td>
 <td><code>usda-food</code></td>
 <td>USDA Food Database</td>
@@ -185,6 +201,7 @@
 <strong>From JSON to tables</strong> (13.4): records to an info table and a long nutrients table, duplicates. <code>database.json</code> (<code>datasets/usda_food/</code>).</td>
 <td>
 <strong>Nutrients by food group</strong> (13.4): median zinc and other nutrients by food group, the food highest in each nutrient. Same file.</td>
+<td>Written</td>
 </tr><tr><td>17</td>
 <td><code>fec-donations</code></td>
 <td>2012 Federal Election Commission Database</td>
@@ -193,6 +210,7 @@
 <strong>Donations by candidate and occupation</strong> (13.5): party mapping, Obama and Romney totals by occupation and employer. <code>P00000001-ALL.csv</code> or <code>fec.parquet</code> (<code>datasets/fec/</code>).</td>
 <td>
 <strong>Bucketing donations and states</strong> (13.5): donation-size buckets by candidate, shares by state. Same file.</td>
+<td>Written</td>
 </tr><tr><td>18</td>
 <td><code>advanced-numpy</code></td>
 <td>Advanced NumPy</td>
@@ -201,6 +219,7 @@
 <strong>Array internals and manipulation</strong> (A.1–A.2): dtypes and strides, reshaping, C versus Fortran order, concatenating, <code>tile</code> and <code>repeat</code>. Arrays as in the appendix.</td>
 <td>
 <strong>Broadcasting, ufuncs, and sorting</strong> (A.3–A.6, A.9): demeaning by broadcasting, <code>reduce</code> and <code>accumulate</code>, <code>argsort</code>, <code>searchsorted</code> bucketing, timing contiguous versus strided access. Arrays and timings, as in the appendix.</td>
+<td>Written</td>
 </tr><tr><td>19</td>
 <td><code>ipython-system</code></td>
 <td>More on the IPython System</td>
@@ -209,17 +228,18 @@
 <strong>Magics, history, and the shell</strong> (B.1–B.4): <code>%run</code>, command history, <code>!</code> shell commands, run in a notebook-rendered <code>work.qmd</code>. Commands as in the appendix.</td>
 <td>
 <strong>Timing and profiling</strong> (B.5–B.6): <code>%time</code>, <code>%timeit</code> of the appendix’s string-filter example, <code>%prun</code>, ending on a timing plot. Timings, as in the appendix.</td>
+<td>Written</td>
 </tr></tbody></table></div>
 <div class="section level2">
-<h2 id="notes-for-the-authors-of-3-to-19">Notes for the authors of 3 to 19<a class="anchor" aria-label="anchor" href="#notes-for-the-authors-of-3-to-19"></a></h2>
+<h2 id="notes-for-the-authors-of-3-to-19-kept-as-the-record-of-decisions">Notes for the authors of 3 to 19 (kept as the record of decisions)<a class="anchor" aria-label="anchor" href="#notes-for-the-authors-of-3-to-19-kept-as-the-record-of-decisions"></a></h2>
 <ul><li>
-<strong>Shared data.</strong> <code>tips.csv</code> and <code>macrodata.csv</code> ship once, in <code>preliminaries/data/</code>. <code>stock_px.csv</code> ships in <code>data-aggregation</code> (10), which uses it first, and <code>time-series</code> (11) copies it. <code>movies.dat</code> ships in <code>data-cleaning</code> (7), and <code>movielens</code> (14) copies it. Copy a shared file in the setup chunk with <code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code> and point the download prompt at the home tutorial’s URL (guide §6, <em>Data handling</em>). Update the home tutorial’s <code>data/README.txt</code> line saying the file is shared.</li>
+<strong>Data is not shared.</strong> Every tutorial ships its own copy of each data file in its own <code>data/</code> folder, with a line in its <code>data/README.txt</code>. Nothing is copied between tutorials through <code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code>.</li>
 <li>
-<strong>Yahoo pickles (5).</strong> <code>yahoo_price.pkl</code> and <code>yahoo_volume.pkl</code> were pickled by a very old <strong>pandas</strong> and do not load in <strong>pandas</strong> 3 (<code>No module named 'pandas.indexes'</code>). Convert them once to CSV, record the conversion in <code>data/README.txt</code>, and ship only the CSVs.</li>
+<strong>Yahoo pickles (5).</strong> <code>yahoo_price.pkl</code> and <code>yahoo_volume.pkl</code> were pickled by a very old <strong>pandas</strong> and do not load in <strong>pandas</strong> 3 (<code>No module named 'pandas.indexes'</code>). Done: they were converted once to CSV, the conversion is recorded in <code>data/README.txt</code>, and only the CSVs ship.</li>
 <li>
 <strong>Network (6).</strong> The GitHub API request in section 6.3 is made once and saved as JSON (guide §6, <em>Data from an API</em>). No tutorial makes a web request at render time.</li>
 <li>
-<strong>Heavy data (14, 15, 16, 17).</strong> These datasets are large: <code>ratings.dat</code> is 24 MB, the baby-name files 21 MB in all, <code>database.json</code> 31 MB, and the FEC file 158 MB as CSV or 28 MB as Parquet. Shipping them as is would make the package far too big. Before writing, agree with the person on a compact format that keeps every row (for example Parquet or gzip-compressed CSV of only the columns the chapter uses), and record it in <code>data/README.txt</code> and the project guide. Style rules §5 forbid silent down-sampling.</li>
+<strong>Heavy data (14, 15, 16, 17).</strong> Settled for the written tutorials, every row kept (formats in the project guide): <code>baby-names</code> ships a tar.xz of the 131 yearly files, <code>usda-food</code> the JSON gzipped, and <code>fec-donations</code> an xz CSV of 5 of the 16 columns. <code>movielens</code> (14) is on hold, so its <code>ratings.dat</code> (24 MB) has no format agreed.</li>
 <li>
 <strong>Slow chunks.</strong> Reading the large files above may be slow enough to need the caching arc (guide §2). Time each read before deciding.</li>
 <li>

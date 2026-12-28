@@ -69,11 +69,22 @@
 <p>The book’s <a href="https://wesmckinney.com/book/preliminaries.html#navigating_book" class="external-link">Navigating This Book</a> section suggests that readers new to Python spend time on Chapters 2 and 3, which cover the language and the IPython and Jupyter tools that the rest of the book assumes, while readers who already know Python skim or skip them. NumPy comes next, then pandas, and then the data analysis chapters that apply both.</p>
 <ul>
 <li>
-<strong>New to Python:</strong> the tutorials in order, starting with <em>Preliminaries</em> and <em>Python Language Basics, IPython, and Jupyter Notebooks</em>.</li>
+<strong>New to Python:</strong> the tutorials in order, starting with <em>Preliminaries</em> and <em>Python Language Basics, IPython, and Jupyter Notebooks</em>, then <em>Built-In Data Structures, Functions, and Files</em>.</li>
 <li>
-<strong>Already know Python:</strong> <em>Preliminaries</em>, then the tutorials from Chapter 4 on.</li>
+<strong>Already know Python:</strong> <em>Preliminaries</em>, then <em>NumPy Basics</em> and <em>Getting Started with pandas</em>, then the rest in order.</li>
+<li>
+<strong>Only want the data analysis examples:</strong> <em>Getting Started with pandas</em> first, then <em>Data Loading, Storage, and File Formats</em> and <em>Data Cleaning and Preparation</em>, and then any of <em>Bitly Data from 1.USA.gov</em>, <em>US Baby Names 1880–2010</em>, <em>USDA Food Database</em>, and <em>2012 Federal Election Commission Database</em>. They are independent of one another.</li>
 </ul>
-<p>No tutorial requires setup from an earlier one. Data files that several tutorials share are downloaded from the tutorial that ships them, so any path works.</p>
+<p>No tutorial requires setup from an earlier one. Each ships its own copy of its data files, so any path works. A few tutorials do refer back to an earlier one, and it helps to have done that one first:</p>
+<ul>
+<li>
+<em>Data Cleaning and Preparation</em> refers to <em>Data Loading, Storage, and File Formats</em>, whose saved FDIC failed-bank page it uses again.</li>
+<li>
+<em>Data Wrangling: Join, Combine, and Reshape</em> refers to <em>Data Cleaning and Preparation</em>, for the nullable <code>Int64</code> type.</li>
+<li>
+<em>More on the IPython System</em> refers to <em>Preliminaries</em>, which first explored the quarterly economic data it times.</li>
+</ul>
+<p>Beyond those, each tutorial assumes the book’s earlier chapters, in order: pandas (<em>Getting Started with pandas</em>) before every tutorial from <em>Data Loading, Storage, and File Formats</em> on, and NumPy (<em>NumPy Basics</em>) before <em>Advanced NumPy</em>.</p>
 </div>
 <div class="section level2">
 <h2 id="tutorials">Tutorials<a class="anchor" aria-label="anchor" href="#tutorials"></a>
@@ -82,9 +93,43 @@
 <code class="sourceCode R"><span><span class="fu">learnr2</span><span class="fu">::</span><span class="fu"><a href="https://ppbds.github.io/learnr2/reference/run_tutorial.html" class="external-link">run_tutorial</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"preliminaries"</span>, package <span class="op">=</span> <span class="st">"mckinney.pydata"</span><span class="op">)</span></span></code></pre></div>
 <ul>
 <li>
-<em>Preliminaries</em> (“preliminaries”). Chapter 1.</li>
+<em>Preliminaries</em> (“preliminaries”). <a href="https://wesmckinney.com/book/preliminaries.html" class="external-link">Chapter 1</a>.</li>
 <li>
-<em>Python Language Basics, IPython, and Jupyter Notebooks</em> (“python-basics”). Chapter 2.</li>
+<em>Python Language Basics, IPython, and Jupyter Notebooks</em> (“python-basics”). <a href="https://wesmckinney.com/book/python-basics.html" class="external-link">Chapter 2</a>.</li>
+<li>
+<em>Built-In Data Structures, Functions, and Files</em> (“builtin-data-structures”). <a href="https://wesmckinney.com/book/python-builtin.html" class="external-link">Chapter 3</a>.</li>
+<li>
+<em>NumPy Basics: Arrays and Vectorized Computation</em> (“numpy-basics”). <a href="https://wesmckinney.com/book/numpy-basics.html" class="external-link">Chapter 4</a>.</li>
+<li>
+<em>Getting Started with pandas</em> (“pandas-basics”). <a href="https://wesmckinney.com/book/pandas-basics.html" class="external-link">Chapter 5</a>.</li>
+<li>
+<em>Data Loading, Storage, and File Formats</em> (“data-loading”). <a href="https://wesmckinney.com/book/accessing-data.html" class="external-link">Chapter 6</a>.</li>
+<li>
+<em>Data Cleaning and Preparation</em> (“data-cleaning”). <a href="https://wesmckinney.com/book/data-cleaning.html" class="external-link">Chapter 7</a>.</li>
+<li>
+<em>Data Wrangling: Join, Combine, and Reshape</em> (“data-wrangling”). <a href="https://wesmckinney.com/book/data-wrangling.html" class="external-link">Chapter 8</a>.</li>
+<li>
+<em>Plotting and Visualization</em> (“plotting-and-visualization”). <a href="https://wesmckinney.com/book/plotting-and-visualization.html" class="external-link">Chapter 9</a>.</li>
+<li>
+<em>Data Aggregation and Group Operations</em> (“data-aggregation”). <a href="https://wesmckinney.com/book/data-aggregation.html" class="external-link">Chapter 10</a>.</li>
+<li>
+<em>Time Series</em> (“time-series”). <a href="https://wesmckinney.com/book/time-series.html" class="external-link">Chapter 11</a>.</li>
+<li>
+<em>Introduction to Modeling Libraries in Python</em> (“modeling-libraries”). <a href="https://wesmckinney.com/book/modeling.html" class="external-link">Chapter 12</a>.</li>
+<li>
+<em>Bitly Data from 1.USA.gov</em> (“bitly-data”). <a href="https://wesmckinney.com/book/data-analysis-examples.html" class="external-link">Chapter 13, Section 13.1</a>.</li>
+<li>
+<em>MovieLens 1M Dataset</em>. <a href="https://wesmckinney.com/book/data-analysis-examples.html" class="external-link">Chapter 13, Section 13.2</a>. Not yet available.</li>
+<li>
+<em>US Baby Names 1880–2010</em> (“baby-names”). <a href="https://wesmckinney.com/book/data-analysis-examples.html" class="external-link">Chapter 13, Section 13.3</a>.</li>
+<li>
+<em>USDA Food Database</em> (“usda-food”). <a href="https://wesmckinney.com/book/data-analysis-examples.html" class="external-link">Chapter 13, Section 13.4</a>.</li>
+<li>
+<em>2012 Federal Election Commission Database</em> (“fec-donations”). <a href="https://wesmckinney.com/book/data-analysis-examples.html" class="external-link">Chapter 13, Section 13.5</a>.</li>
+<li>
+<em>Advanced NumPy</em> (“advanced-numpy”). <a href="https://wesmckinney.com/book/advanced-numpy.html" class="external-link">Appendix A</a>.</li>
+<li>
+<em>More on the IPython System</em> (“ipython-system”). <a href="https://wesmckinney.com/book/ipython.html" class="external-link">Appendix B</a>.</li>
 </ul>
 </div>
 </div>
