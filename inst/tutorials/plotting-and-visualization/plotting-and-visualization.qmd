@@ -1,0 +1,1169 @@
+---
+title: "Plotting and Visualization"
+subtitle: "Matplotlib figures, subplots, and annotations, then pandas and seaborn plots of the book's stock, tips, and US economic data."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 9: Plotting and Visualization](https://wesmckinney.com/book/plotting-and-visualization.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will build plots piece by piece with **[Matplotlib](https://matplotlib.org/stable/)**, then let **[pandas](https://pandas.pydata.org/docs/)** and **[seaborn](https://seaborn.pydata.org/)** do more of the work, using the book's S&P 500, restaurant tips, and US economic data. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `plotting-and-visualization`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Plotting and Visualization"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named plotting-and-visualization. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Plotting and Visualization\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+The chapter treats plots as tools for two jobs, exploring data to spot outliers and suggest transformations, and presenting results to others. Both jobs come up in this tutorial, with rough plots for looking and finished plots for showing.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, `matplotlib.pyplot as plt`, and `seaborn as sns`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, matplotlib.pyplot as plt, and seaborn as sns. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+```
+
+###
+
+John Hunter began **Matplotlib** in 2002, modeling its plotting commands on MATLAB's, and nearly every figure in the book comes from it. **seaborn** is one of several libraries built on top of **Matplotlib**, so everything it draws is a **Matplotlib** figure underneath.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `plotting-and-visualization` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the plotting-and-visualization repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+plotting-and-visualization $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The book's data live in its GitHub repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), and this tutorial ships copies of the three files it uses. The repository's code is MIT-licensed, so the book's plotting code may be reused freely.
+
+## The Matplotlib API
+
+**Matplotlib** builds a plot from parts: a figure, one or more subplots inside it, and the lines, labels, and annotations drawn on each subplot. This section uses those parts to plot more than twenty years of the S&P 500 stock index.
+
+### Exercise 1
+
+Download `spx.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/spx.csv` and save it as `data/spx.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: the-matplotlib-api-1
+#| echo: false
+learnr2::question(
+  "Download spx.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/spx.csv and save it as data/spx.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+plotting-and-visualization $ ls data
+spx.csv
+```
+
+###
+
+`spx.csv` holds the daily closing value of the S&P 500, an index of the stock prices of 500 large US companies. The book downloaded the series from Yahoo Finance.
+
+### Exercise 2
+
+Add a chunk that reads `data/spx.csv` with its dates as the row index, keeps the closing values as a Series called `spx`, and prints its size and first five values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: the-matplotlib-api-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/spx.csv with its dates as the row index, keeps the closing values as a Series called spx, and prints its size and first five values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-2-answer
+#| echo: true
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+print(spx.shape)
+spx.head()
+```
+
+###
+
+`spx` holds 5,472 closing values, one per trading day, starting on 1 February 1990. Because the index holds real dates rather than text, **Matplotlib** can space the points by time and label the axis with years.
+
+### Exercise 3
+
+Change the code to find every gap of more than four calendar days between one closing value and the next, showing the length of each gap and the date it ended. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: the-matplotlib-api-3
+#| echo: false
+learnr2::question(
+  "Change the code to find every gap of more than four calendar days between one closing value and the next, showing the length of each gap and the date it ended. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-3-answer
+#| echo: true
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+spx.index.to_series().diff().dt.days.loc[lambda d: d > 4]
+```
+
+###
+
+Only two gaps run longer than a holiday weekend. The 7-day gap ending on 17 September 2001 is the market's closure after the September 11 attacks, and the 5-day gap ending on 3 January 2007 adds a day of mourning for President Gerald Ford to the New Year holiday.
+
+### Exercise 4
+
+Change the code to compute the percentage change in the index from each trading day to the next, and show the five largest one-day drops. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: the-matplotlib-api-4
+#| echo: false
+learnr2::question(
+  "Change the code to compute the percentage change in the index from each trading day to the next, and show the five largest one-day drops. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-4-answer
+#| echo: true
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+spx.pct_change().mul(100).nsmallest(5).round(2)
+```
+
+###
+
+Four of the five worst days fell in the autumn of 2008, led by a drop of 9.03 percent on 15 October. The fifth, a fall of 6.87 percent on 27 October 1997, came during the Asian financial crisis.
+
+### Exercise 5
+
+Change the code to draw one figure with two subplots side by side, a line plot of the closing values on the left and a histogram of the daily percentage changes, with 100 bins, on the right. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-5
+#| echo: false
+learnr2::question(
+  "Change the code to draw one figure with two subplots side by side, a line plot of the closing values on the left and a histogram of the daily percentage changes, with 100 bins, on the right. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-5-answer
+#| echo: true
+#| fig-alt: "Two plots side by side. On the left, a line plot of the S&P 500 from 1990 to 2011 rises to peaks near 1,500 in 2000 and 2007 with deep falls after each. On the right, a histogram of daily percentage changes is a narrow spike centered near zero with thin tails reaching about -9 and +12."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+fig, axes = plt.subplots(1, 2)
+axes[0].plot(spx)
+axes[1].hist(spx.pct_change().mul(100).dropna(), bins=100)
+plt.show()
+```
+
+###
+
+In **Matplotlib** a *figure* is the whole picture, and each *subplot*, also called an *Axes*, is one plotting area inside it with its own axes, data, and labels. Asking for a grid of subplots returns the figure and an array of subplots, so `axes[0]` draws on the left and `axes[1]` on the right.
+
+### Exercise 6
+
+In your own words, what is a subplot in Matplotlib?
+
+```{r}
+#| label: the-matplotlib-api-6
+#| echo: false
+learnr2::question(
+  "In your own words, what is a subplot in Matplotlib?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A subplot, or Axes, is one plotting area inside a figure, with its own axes, data, and labels. A figure is the whole picture and can hold one subplot or a grid of them.
+
+###
+
+The book recommends drawing with each subplot's own methods rather than with the top-level `plt` functions, which act on whichever subplot was made most recently. With several subplots in one figure, naming the subplot you draw on removes any doubt about where a line will land.
+
+### Exercise 7
+
+Change the code to plot the closing values for September 2008 against the day of the month, as a black dashed line with a marker at each trading day. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-7
+#| echo: false
+learnr2::question(
+  "Change the code to plot the closing values for September 2008 against the day of the month, as a black dashed line with a marker at each trading day. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-7-answer
+#| echo: true
+#| fig-alt: "Line plot with circle markers of the S&P 500 closing value on each trading day of September 2008. The index falls from about 1,278 on the 2nd to about 1,106 on the 29th, with sharp drops on the 15th and the 29th."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+september = spx.loc["2008-09"]
+fig, ax = plt.subplots()
+ax.plot(september.index.day, september, color="black", linestyle="dashed", marker="o")
+plt.show()
+```
+
+###
+
+A line joins its points with straight segments, so without markers you could not see that weekends have no data. The markers show sharp drops on 15 September, the day Lehman Brothers filed for bankruptcy, and on 29 September, the day the House of Representatives voted down the first bank rescue bill.
+
+### Exercise 8
+
+Change the code to plot 2007, 2008, and 2009 as three lines against the day of the year, each year's closing values indexed to 100 on its first trading day, with a legend naming the years. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-8
+#| echo: false
+learnr2::question(
+  "Change the code to plot 2007, 2008, and 2009 as three lines against the day of the year, each year's closing values indexed to 100 on its first trading day, with a legend naming the years. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-8-answer
+#| echo: true
+#| fig-alt: "Line plot of the S&P 500 for 2007, 2008, and 2009, each indexed to 100 on its first trading day, against the day of the year. 2007 ends near 104, 2008 slides to about 62 by year end, and 2009 dips to about 73 in March before ending near 120."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+fig, ax = plt.subplots()
+for year in ["2007", "2008", "2009"]:
+    closes = spx.loc[year]
+    ax.plot(closes.index.day_of_year, closes / closes.iloc[0] * 100, label=year)
+ax.legend()
+plt.show()
+```
+
+###
+
+A legend draws on the label given to each line, so a line with no label is left out of it. Indexing each year to 100 puts all three on one scale, and it shows 2008 ending at about 62, a loss of close to 38 percent.
+
+### Exercise 9
+
+Change the x-axis so that its ticks mark the start of each quarter, labeled Jan, Apr, Jul, and Oct. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-9
+#| echo: false
+learnr2::question(
+  "Change the x-axis so that its ticks mark the start of each quarter, labeled Jan, Apr, Jul, and Oct. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-9-answer
+#| echo: true
+#| fig-alt: "The same line plot of 2007, 2008, and 2009 indexed to 100, with x-axis ticks labeled Jan, Apr, Jul, and Oct. The 2009 line bottoms out in March and the 2008 line falls fastest in October."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+fig, ax = plt.subplots()
+for year in ["2007", "2008", "2009"]:
+    closes = spx.loc[year]
+    ax.plot(closes.index.day_of_year, closes / closes.iloc[0] * 100, label=year)
+ax.set_xticks([1, 91, 182, 274], ["Jan", "Apr", "Jul", "Oct"])
+ax.legend()
+plt.show()
+```
+
+###
+
+Tick positions and tick labels are separate settings, so any position can carry any text. Here the labels show that 2009's low came in March and 2008's steepest fall in October.
+
+### Exercise 10
+
+Change the code to zoom in on 2007 through 2010, with the y-axis from 600 to 1800, and add arrows labeling the bull market's peak on 11 October 2007, Bear Stearns' failure on 12 March 2008, and Lehman's bankruptcy on 15 September 2008. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-10
+#| echo: false
+learnr2::question(
+  "Change the code to zoom in on 2007 through 2010, with the y-axis from 600 to 1800, and add arrows labeling the bull market's peak on 11 October 2007, Bear Stearns' failure on 12 March 2008, and Lehman's bankruptcy on 15 September 2008. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-10-answer
+#| echo: true
+#| fig-alt: "Line plot of the S&P 500 from 2007 through 2010 with arrows labeling the peak of the bull market in October 2007, the failure of Bear Stearns in March 2008, and the Lehman bankruptcy in September 2008. The index falls from about 1,550 to below 700 in early 2009, then recovers to about 1,250."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+crisis = [
+    ("2007-10-11", "Peak of bull market"),
+    ("2008-03-12", "Bear Stearns fails"),
+    ("2008-09-15", "Lehman bankruptcy"),
+]
+limits = {"xlim": (pd.Timestamp("2007-01-01"), pd.Timestamp("2011-01-01")), "ylim": (600, 1800)}
+fig, ax = plt.subplots(subplot_kw=limits)
+ax.plot(spx, color="black")
+for date, label in crisis:
+    value = spx.asof(pd.Timestamp(date))
+    ax.annotate(label, xy=(pd.Timestamp(date), value + 75),
+                xytext=(pd.Timestamp(date), value + 225),
+                arrowprops={"facecolor": "black", "headwidth": 4, "width": 2, "headlength": 4},
+                horizontalalignment="left", verticalalignment="top")
+plt.show()
+```
+
+###
+
+An annotation pairs a piece of text with an arrow pointing at a spot on the data, and each arrow here points at a spot 75 index points above that day's close. Fixing the axis limits when the subplot is made zooms the plot without dropping any rows from `spx`.
+
+### Exercise 11
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, comma-separated tick labels, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-matplotlib-api-11
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, comma-separated tick labels, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: the-matplotlib-api-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the S&P 500 closing value from 2007 through 2010, with arrows labeling the peak of the bull market, the failure of Bear Stearns, and the Lehman bankruptcy. The index fell 57% from its October 2007 peak to its March 2009 low."
+spx = pd.read_csv("data/spx.csv", index_col=0, parse_dates=True)["SPX"]
+crisis = [
+    ("2007-10-11", "Peak of bull market"),
+    ("2008-03-12", "Bear Stearns fails"),
+    ("2008-09-15", "Lehman bankruptcy"),
+]
+limits = {"xlim": (pd.Timestamp("2007-01-01"), pd.Timestamp("2011-01-01")), "ylim": (600, 1800)}
+window = spx.loc["2007":"2010"]
+fall = (1 - window.min() / window.max()) * 100
+
+fig, ax = plt.subplots(figsize=(7, 4.5), subplot_kw=limits)
+ax.plot(spx, color="black")
+for date, label in crisis:
+    value = spx.asof(pd.Timestamp(date))
+    ax.annotate(label, xy=(pd.Timestamp(date), value + 75),
+                xytext=(pd.Timestamp(date), value + 225),
+                arrowprops={"facecolor": "black", "headwidth": 4, "width": 2, "headlength": 4},
+                horizontalalignment="left", verticalalignment="top")
+fig.suptitle("S&P 500 Index During the 2008 Financial Crisis", fontweight="bold")
+ax.set_title(f"The index fell {fall:.0f}% from its October 2007 peak to its March 2009 low", fontsize=10)
+ax.set_xlabel("Date")
+ax.set_ylabel("Closing value (index points)")
+ax.yaxis.set_major_formatter("{x:,.0f}")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: spx.csv from Python for Data Analysis, 3rd edition (daily closes, 2007 to 2010)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The subtitle's 57 percent is computed from the data, so it stays right if the window changes. Its two dates, October 2007 and March 2009, are when the index reached its highest and lowest closes in the window.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: the-matplotlib-api-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the S&P 500's daily closing value from 2007 through 2010, with arrows marking the peak of the bull market, the failure of Bear Stearns, and the Lehman bankruptcy. The index fell 57% from its October 2007 peak to its March 2009 low, then recovered part of the way.
+
+###
+
+**Matplotlib**'s defaults, such as figure size, fonts, and colors, can be changed for a whole session through its configuration settings rather than plot by plot. **seaborn**'s built-in styles work this way, by changing those same settings.
+
+### Exercise 13
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add S&P 500 crisis plot
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: the-matplotlib-api-13
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add S&P 500 crisis plot\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+plotting-and-visualization $ git log --oneline -3
+8d41c7e Add S&P 500 crisis plot
+2b9f6a3 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+A figure can also be saved to a file, and the file's extension, such as `.png`, `.pdf`, or `.svg`, sets its format. For print, the book raises the resolution of a PNG well above the screen default, to 400 dots per inch.
+
+## Plotting with pandas and seaborn
+
+Building every plot from **Matplotlib**'s parts is slow when the data first need grouping or summarizing. This section lets **pandas** and **seaborn** handle that work, first on the book's restaurant tips and then on its quarterly US economic data.
+
+### Exercise 1
+
+Download `tips.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/tips.csv` and save it as `data/tips.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-1
+#| echo: false
+learnr2::question(
+  "Download tips.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/tips.csv and save it as data/tips.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+plotting-and-visualization $ ls data
+spx.csv  tips.csv
+```
+
+###
+
+The 244 bills in `tips.csv` were recorded by one waiter over a few months in one restaurant, and each row is one bill. The data first appeared in a 1995 casebook of business statistics by Bryant and Smith.
+
+### Exercise 2
+
+Start a new chunk at the bottom of `work.qmd` that reads `data/tips.csv` into a DataFrame called `tips`, adds a column, `tip_pct`, holding the tip divided by the bill before the tip, and prints the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads data/tips.csv into a DataFrame called tips, adds a column, tip_pct, holding the tip divided by the bill before the tip, and prints the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-2-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+)
+tips.head()
+```
+
+###
+
+The book measures each tip against the bill before the tip, so the first bill's \$1.01 tip on \$15.98 of food is 0.063, or 6.3 percent. This is a different base from a tip divided by the whole bill, so these shares run a little higher than that measure would give.
+
+### Exercise 3
+
+Change the code to count the bills for each combination of day and party size, with the days in order from Thursday to Sunday. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-3
+#| echo: false
+learnr2::question(
+  "Change the code to count the bills for each combination of day and party size, with the days in order from Thursday to Sunday. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-3-answer
+#| echo: true
+tips = pd.read_csv("data/tips.csv")
+pd.crosstab(tips["day"], tips["size"]).reindex(["Thur", "Fri", "Sat", "Sun"])
+```
+
+###
+
+A table that counts the rows for each pair of values of two columns is a *cross-tabulation*. Parties of one and six are rare, with 4 and 4 bills, so a plot of shares by size would show little for them.
+
+### Exercise 4
+
+Change the code to keep parties of two to five people, turn each day's counts into shares that sum to 1, and draw a stacked bar chart of those shares by day. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-4
+#| echo: false
+learnr2::question(
+  "Change the code to keep parties of two to five people, turn each day's counts into shares that sum to 1, and draw a stacked bar chart of those shares by day. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-4-answer
+#| echo: true
+#| fig-alt: "Stacked bar chart of the share of parties of two, three, four, and five people on Thursday, Friday, Saturday, and Sunday. Parties of two fill most of each weekday bar, while Saturday and Sunday have larger shares of parties of three and four."
+tips = pd.read_csv("data/tips.csv")
+party_counts = (
+    pd.crosstab(tips["day"], tips["size"])
+    .reindex(["Thur", "Fri", "Sat", "Sun"])
+    .loc[:, 2:5]
+)
+party_pcts = party_counts.div(party_counts.sum(axis="columns"), axis="index")
+party_pcts.plot.bar(stacked=True)
+plt.show()
+```
+
+###
+
+Parties grow on the weekend, with parties of two filling more than four-fifths of the Thursday and Friday bars but only about half of Sunday's. **pandas** drew this chart straight from the table, using its row labels for the bars and its column labels for the legend.
+
+### Exercise 5
+
+Change the code to draw a horizontal bar chart of the mean tip percentage for each day, with **seaborn** doing the averaging. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-5
+#| echo: false
+learnr2::question(
+  "Change the code to draw a horizontal bar chart of the mean tip percentage for each day, with seaborn doing the averaging. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-5-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of mean tip percentage by day, with a black error line on each bar. Sunday has the longest bar, near 0.23, and Saturday the shortest, near 0.19."
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+)
+sns.barplot(x="tip_pct", y="day", data=tips, orient="h")
+plt.show()
+```
+
+###
+
+**seaborn** takes a DataFrame and column names, averages `tip_pct` within each day, and draws a black line across each bar showing a 95 percent confidence interval for that mean. Sunday looks most generous, with a mean near 0.23, but its error line is also the longest.
+
+### Exercise 6
+
+Change the code to draw a histogram of the tip percentage with 50 bins. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-6
+#| echo: false
+learnr2::question(
+  "Change the code to draw a histogram of the tip percentage with 50 bins. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-6-answer
+#| echo: true
+#| fig-alt: "Histogram of tip percentage for 244 bills with 50 bins. Almost all tips fall between 0.05 and 0.5, peaking near 0.15 to 0.2, and a single bar sits alone near 2.45."
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+)
+tips["tip_pct"].plot.hist(bins=50)
+plt.show()
+```
+
+###
+
+A *histogram* splits the values into evenly spaced bins and draws the count in each. Nearly every tip sits below 0.5, but a lone bar near 2.45 stretches the axis and squeezes the rest of the data into the left fifth of the plot.
+
+### Exercise 7
+
+Change the code to show the five bills with the highest tip percentages. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the five bills with the highest tip percentages. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-7-answer
+#| echo: true
+(
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+    .nlargest(5, "tip_pct")
+)
+```
+
+###
+
+The outlier is a \$5.15 tip on a \$7.25 Sunday bill, so the tip was 2.45 times the \$2.10 of food. It is the only tip larger than the food it paid for, and the book leaves such tips out of its faceted plots.
+
+### Exercise 8
+
+Change the code to show, for each day, the number of bills and the mean tip percentage, leaving out any tip larger than the bill before the tip. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-8
+#| echo: false
+learnr2::question(
+  "Change the code to show, for each day, the number of bills and the mean tip percentage, leaving out any tip larger than the bill before the tip. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-8-answer
+#| echo: true
+(
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+    .query("tip_pct < 1")
+    .groupby("day")["tip_pct"]
+    .agg(["count", "mean"])
+    .round(3)
+)
+```
+
+###
+
+Without that one bill, Sunday's mean falls from the bar chart's 0.23 to 0.196, and Friday, at 0.209, has the highest mean. A single extreme bill was enough to change which day looked most generous.
+
+### Exercise 9
+
+Change the code to draw bar charts of the mean tip percentage by day and meal time, in one panel for non-smokers and one for smokers, leaving out the tip larger than its bill. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-9
+#| echo: false
+learnr2::question(
+  "Change the code to draw bar charts of the mean tip percentage by day and meal time, in one panel for non-smokers and one for smokers, leaving out the tip larger than its bill. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-9-answer
+#| echo: true
+#| fig-alt: "Two panels of bar charts of mean tip percentage by day, with dinner and lunch bars in different colors, for non-smokers on the left and smokers on the right. Most bars sit between 0.16 and 0.24, and non-smokers' Thursday dinner and Friday lunch bars have no error line."
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / (d["total_bill"] - d["tip"]))
+    .query("tip_pct < 1")
+)
+grid = sns.catplot(x="day", y="tip_pct", hue="time", col="smoker", kind="bar", data=tips)
+plt.show()
+```
+
+###
+
+A *facet grid* splits the data by the values of one or two columns and draws the same plot for each piece in a grid of panels. Two bars in the non-smoker panel, Thursday dinner and Friday lunch, have no error line because each rests on a single bill.
+
+### Exercise 10
+
+Download `macrodata.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/macrodata.csv` and save it as `data/macrodata.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-10
+#| echo: false
+learnr2::question(
+  "Download macrodata.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/plotting-and-visualization/data/macrodata.csv and save it as data/macrodata.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+plotting-and-visualization $ ls data
+macrodata.csv  spx.csv  tips.csv
+```
+
+###
+
+`macrodata.csv` holds quarterly US economic measures from 1959 to 2009, and the same table ships with **[statsmodels](https://www.statsmodels.org/stable/)** as an example dataset. Its columns include the consumer price index `cpi`, the money supply `m1`, the Treasury bill rate `tbilrate`, and the unemployment rate `unemp`.
+
+### Exercise 11
+
+Start a new chunk that reads `data/macrodata.csv` into `macro`, makes a DataFrame called `trans_data` holding the change from the previous quarter in the log of `cpi`, `m1`, `tbilrate`, and `unemp`, drops the empty first row, and prints its size and last five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-11
+#| echo: false
+learnr2::question(
+  "Start a new chunk that reads data/macrodata.csv into macro, makes a DataFrame called trans_data holding the change from the previous quarter in the log of cpi, m1, tbilrate, and unemp, drops the empty first row, and prints its size and last five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-11-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+trans_data = np.log(macro[["cpi", "m1", "tbilrate", "unemp"]]).diff().dropna()
+print(trans_data.shape)
+trans_data.tail()
+```
+
+###
+
+A change in a log is close to a percentage change when it is small, so `m1`'s 0.045 in row 198 is a rise of about 4.6 percent. Large changes stretch the approximation, and `tbilrate`'s -2.28 in row 199 means the rate fell to about a tenth of its level in a single quarter.
+
+### Exercise 12
+
+Change the code to draw a pair plot of the four columns of `trans_data`, with a density curve on the diagonal and semi-transparent points. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-12
+#| echo: false
+learnr2::question(
+  "Change the code to draw a pair plot of the four columns of trans_data, with a density curve on the diagonal and semi-transparent points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-12-answer
+#| echo: true
+#| fig-alt: "Pair plot of quarterly log changes in cpi, m1, tbilrate, and unemp, with a scatter plot for each pair and a density curve on the diagonal. Most clouds show little pattern, and one tbilrate point near -2.3 sits far from all the others."
+macro = pd.read_csv("data/macrodata.csv")
+trans_data = np.log(macro[["cpi", "m1", "tbilrate", "unemp"]]).diff().dropna()
+grid = sns.pairplot(trans_data, diag_kind="kde", plot_kws={"alpha": 0.2})
+plt.show()
+```
+
+###
+
+A *pair plot*, or scatter plot matrix, shows a scatter plot for every pair of columns, and its diagonal here shows each column's *density plot*, a smooth estimate of its distribution. The lone `tbilrate` point near -2.3 is row 199, the fourth quarter of 2008, when the Federal Reserve cut short-term rates to almost zero.
+
+### Exercise 13
+
+Change the code to draw a scatter plot of the change in log `unemp` against the change in log `m1`, with a fitted regression line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-13
+#| echo: false
+learnr2::question(
+  "Change the code to draw a scatter plot of the change in log unemp against the change in log m1, with a fitted regression line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-13-answer
+#| echo: true
+#| fig-alt: "Scatter plot of the quarterly change in log unemployment against the change in log M1, with a fitted line and a shaded band. The line rises gently through a wide, shapeless cloud of points."
+macro = pd.read_csv("data/macrodata.csv")
+trans_data = np.log(macro[["cpi", "m1", "tbilrate", "unemp"]]).diff().dropna()
+sns.regplot(x="m1", y="unemp", data=trans_data)
+plt.show()
+```
+
+###
+
+**seaborn** fits the line by least squares and shades a 95 percent confidence band around it. The cloud of points is wide and round, so the gentle upward slope explains little of how unemployment moves.
+
+### Exercise 14
+
+Finish the plot with semi-transparent points, a title, a subtitle stating the main finding with the correlation, axis labels, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-14
+#| echo: false
+learnr2::question(
+  "Finish the plot with semi-transparent points, a title, a subtitle stating the main finding with the correlation, axis labels, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: plotting-with-pandas-and-seaborn-14-answer
+#| echo: true
+#| fig-alt: "Scatter plot of the quarterly change in log unemployment against the change in log M1 from 1959 to 2009, with a fitted regression line and confidence band. Money growth and changes in unemployment are only weakly related, with a correlation of 0.15."
+macro = pd.read_csv("data/macrodata.csv")
+trans_data = np.log(macro[["cpi", "m1", "tbilrate", "unemp"]]).diff().dropna()
+r = trans_data["m1"].corr(trans_data["unemp"])
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+sns.regplot(x="m1", y="unemp", data=trans_data, ax=ax, scatter_kws={"alpha": 0.5})
+fig.suptitle("Quarterly Changes in US Money Supply and Unemployment", fontweight="bold")
+ax.set_title(f"Money growth and changes in unemployment are only weakly related (r = {r:.2f})", fontsize=10)
+ax.set_xlabel("Change in log M1 from the previous quarter")
+ax.set_ylabel("Change in log unemployment rate")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1959 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+A correlation of 0.15 means the line accounts for only about 2 percent of the variation in unemployment changes. Because **seaborn** drew on a subplot made by **Matplotlib**, the same title, subtitle, and caption code from the first section finished it.
+
+### Exercise 15
+
+Describe what this graphic shows.
+
+```{r}
+#| label: plotting-with-pandas-and-seaborn-15
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The scatter plot shows the quarterly change in the log of the unemployment rate against the change in the log of the money supply, M1, from 1959 to 2009, with a fitted line. The line rises only slightly, and the correlation is just 0.15, so the two are only weakly related.
+
+###
+
+For more on choosing and polishing plots, the chapter points to Claus Wilke's *[Fundamentals of Data Visualization](https://clauswilke.com/dataviz/)*, which is free to read online. Its advice holds whichever plotting library draws the figure.
+
+## Summary
+
+This tutorial covered [Chapter 9: Plotting and Visualization](https://wesmckinney.com/book/plotting-and-visualization.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You built plots piece by piece with **Matplotlib**, then let **pandas** and **seaborn** do more of the work, using the book's S&P 500, restaurant tips, and US economic data.
+
+For more, read Claus Wilke's [*Fundamentals of Data Visualization*](https://clauswilke.com/dataviz/), and browse the [Matplotlib gallery](https://matplotlib.org/stable/gallery/) and the [seaborn tutorial](https://seaborn.pydata.org/tutorial.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `plotting-and-visualization` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your plotting-and-visualization repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/plotting-and-visualization/blob/main/work.qmd
+```
+
+###
+
+Your page has two finished plots, one built from **Matplotlib**'s parts and one drawn by **seaborn** and finished with **Matplotlib**. The chapter recommends exactly this pairing for static graphics, **Matplotlib** plus the libraries built on it.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/plotting-and-visualization/work.html
+```
+
+###
+
+Your plots are static images on the page. Libraries such as **[Altair](https://altair-viz.github.io/)**, **[Bokeh](https://bokeh.org/)**, and **[Plotly](https://plotly.com/python/)** make interactive plots for web browsers instead, where a reader can zoom or hover for values.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "plotting-and-visualization")
+```

@@ -1,0 +1,979 @@
+---
+title: "Data Aggregation and Group Operations"
+subtitle: "Split-apply-combine with pandas: group summaries, pivot tables, and group-wise correlations and regressions on the book's tips and stock data."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 10
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import statsmodels.api as sm
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 10: Data Aggregation and Group Operations](https://wesmckinney.com/book/data-aggregation.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will split data into groups, summarize each group, and combine the results, using **[pandas](https://pandas.pydata.org/docs/)** for the grouping, **[statsmodels](https://www.statsmodels.org/stable/)** for a regression in each group, and **[seaborn](https://seaborn.pydata.org/)** for the plots, on the book's restaurant tips and stock price data. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-aggregation`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Data Aggregation and Group Operations"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-aggregation. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Data Aggregation and Group Operations\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+Computing a statistic for each group, or a pivot table for a report, often comes right after a dataset has been loaded and cleaned. SQL databases made this kind of grouping popular, and **pandas** goes further by letting any Python function run on each group.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, `matplotlib.pyplot as plt`, `seaborn as sns`, and `statsmodels.api as sm`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, matplotlib.pyplot as plt, seaborn as sns, and statsmodels.api as sm. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import statsmodels.api as sm
+```
+
+###
+
+**statsmodels** fits statistical models such as linear regressions and reports estimates in the style of econometrics software. Its short name, `sm`, is as standard as `pd` and `np`.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `data-aggregation` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the data-aggregation repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-aggregation $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+This tutorial uses two files from the book's repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), the restaurant tips and nine years of daily stock prices. Copies of both ship with this tutorial, so the download links below always work.
+
+## GroupBy and aggregation
+
+A group operation splits a table into pieces by the values of one or more keys, summarizes each piece, and puts the summaries back together. This section groups the book's tips by day, smoking, and meal time, and finds out what the averages hide.
+
+### Exercise 1
+
+Download `tips.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-aggregation/data/tips.csv` and save it as `data/tips.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-1
+#| echo: false
+learnr2::question(
+  "Download tips.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-aggregation/data/tips.csv and save it as data/tips.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-aggregation $ ls data
+tips.csv
+```
+
+###
+
+`tips.csv` holds 244 bills that one waiter recorded over a few months in one restaurant, first published in a 1995 casebook of business statistics by Bryant and Smith. Each row is one bill, with the day, the meal, the party size, and whether the party included a smoker.
+
+### Exercise 2
+
+Add a chunk that reads `data/tips.csv` into a DataFrame called `tips`, adds a column, `tip_pct`, holding the tip divided by the total bill, and prints the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/tips.csv into a DataFrame called tips, adds a column, tip_pct, holding the tip divided by the total bill, and prints the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-2-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.head()
+```
+
+###
+
+This chapter divides the tip by the whole bill, so the first bill's \$1.01 tip on \$16.99 is 0.059. The previous chapter divided by the bill before the tip instead, which gives larger shares for the same bills.
+
+### Exercise 3
+
+Change the code to show the mean tip percentage for each combination of day and smoking status. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-3
+#| echo: false
+learnr2::question(
+  "Change the code to show the mean tip percentage for each combination of day and smoking status. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-3-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.groupby(["day", "smoker"])["tip_pct"].mean()
+```
+
+###
+
+Hadley Wickham named this pattern *split-apply-combine*: split the rows into groups by one or more keys, apply a function such as the mean to each group, and combine the results into a new table. Grouping by two keys gives a result indexed by every pair of keys that occurs, here eight day and smoker pairs.
+
+### Exercise 4
+
+In your own words, what is split-apply-combine?
+
+```{r}
+#| label: groupby-and-aggregation-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is split-apply-combine?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Split-apply-combine is a way to describe group operations. You split the rows into groups using one or more keys, apply a function such as a mean to each group, and combine the results into one new table.
+
+###
+
+A grouping key does not have to be a column name. It can also be an array of the same length as the table, a dictionary mapping labels to groups, or a function applied to each row label.
+
+### Exercise 5
+
+Change the code to show, for each day and smoking status, the count, mean, median, and standard deviation of the tip percentage, plus its range, the maximum minus the minimum, from a function you write yourself. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-5
+#| echo: false
+learnr2::question(
+  "Change the code to show, for each day and smoking status, the count, mean, median, and standard deviation of the tip percentage, plus its range, the maximum minus the minimum, from a function you write yourself. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-5-answer
+#| echo: true
+def peak_to_peak(arr):
+    return arr.max() - arr.min()
+
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.groupby(["day", "smoker"])["tip_pct"].agg(["count", "mean", "median", "std", peak_to_peak]).round(3)
+```
+
+###
+
+Sunday smokers have the highest mean, 0.187, but the lowest median, 0.138, and a range of 0.645, more than twice any other group's. A mean that sits far above its median is a sign that a few extreme values are pulling it up.
+
+### Exercise 6
+
+Change the code to make a pivot table of the mean tip percentage with meal time and day on the rows and smoking status on the columns, including totals for each row and column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-6
+#| echo: false
+learnr2::question(
+  "Change the code to make a pivot table of the mean tip percentage with meal time and day on the rows and smoking status on the columns, including totals for each row and column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-6-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.pivot_table(index=["time", "day"], columns="smoker", values="tip_pct", margins=True).round(3)
+```
+
+###
+
+A *pivot table* is a group summary laid out as a grid, with some keys down the rows and others across the columns, and its margins are the summaries for all rows or all columns together. The empty cell for smokers at Thursday dinner means no such bill exists, and the bottom row shows smokers and non-smokers tipping 0.163 and 0.159 on average.
+
+### Exercise 7
+
+Change the code to count the bills for each combination of meal time, day, and smoking status, laid out the same way, with totals. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-7
+#| echo: false
+learnr2::question(
+  "Change the code to count the bills for each combination of meal time, day, and smoking status, laid out the same way, with totals. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-7-answer
+#| echo: true
+tips = pd.read_csv("data/tips.csv")
+pd.crosstab([tips["time"], tips["day"]], tips["smoker"], margins=True)
+```
+
+###
+
+A *cross-tabulation* is a pivot table of counts. It shows lunch bills only on Thursday and Friday, and a single bill making up Thursday dinner, so every average for that cell rests on one party.
+
+### Exercise 8
+
+Change the code to show summary statistics of the tip percentage for smokers and for non-smokers. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-8
+#| echo: false
+learnr2::question(
+  "Change the code to show summary statistics of the tip percentage for smokers and for non-smokers. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-8-answer
+#| echo: true
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.groupby("smoker")["tip_pct"].describe().round(3)
+```
+
+###
+
+The two medians are almost the same, 0.156 for non-smokers and 0.154 for smokers, but the smokers' standard deviation, 0.085, is more than twice the non-smokers' 0.040. Smokers are not more generous on average, but their tips are far less predictable.
+
+### Exercise 9
+
+Change the code to draw a strip plot of the tip percentage by day, with every bill as a dot and smokers and non-smokers side by side. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: groupby-and-aggregation-9
+#| echo: false
+learnr2::question(
+  "Change the code to draw a strip plot of the tip percentage by day, with every bill as a dot and smokers and non-smokers side by side. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-9-answer
+#| echo: true
+#| fig-alt: "Strip plot of tip percentage by day, with one dot per bill and non-smokers and smokers side by side. Smokers' dots spread more widely than non-smokers' on most days, and one smoker's Sunday tip near 0.71 sits far above everything else."
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+sns.stripplot(x="day", y="tip_pct", hue="smoker", data=tips, dodge=True)
+plt.show()
+```
+
+###
+
+A strip plot shows every value in each group as a dot, shifted sideways at random so that equal values do not hide each other. The smokers' dots spread more widely, and the lone Sunday dot near 0.71 is the bill that pulled the Sunday smokers' mean so far above their median.
+
+### Exercise 10
+
+Put the days in order from Thursday to Sunday. Finish the plot with a title, a subtitle stating the main finding, axis labels, percent tick labels, a legend title, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: groupby-and-aggregation-10
+#| echo: false
+learnr2::question(
+  "Put the days in order from Thursday to Sunday. Finish the plot with a title, a subtitle stating the main finding, axis labels, percent tick labels, a legend title, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: groupby-and-aggregation-10-answer
+#| echo: true
+#| fig-alt: "Strip plot of tip as a percentage of the total bill, by day from Thursday to Sunday, with one dot per bill for non-smokers and smokers. The standard deviation of smokers' tips is 2.1 times that of non-smokers'."
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+spread = tips.groupby("smoker")["tip_pct"].std()
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+sns.stripplot(x="day", y="tip_pct", hue="smoker", data=tips, dodge=True, order=["Thur", "Fri", "Sat", "Sun"], ax=ax)
+fig.suptitle("Tip Percentage by Day and Smoking Status", fontweight="bold")
+ax.set_title(f"The standard deviation of smokers' tips is {spread['Yes'] / spread['No']:.1f} times that of non-smokers'", fontsize=10)
+ax.set_xlabel("Day")
+ax.set_ylabel("Tip (share of total bill)")
+ax.yaxis.set_major_formatter("{x:.0%}")
+ax.legend(title="Smoker", frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: tips.csv from Python for Data Analysis, 3rd edition (244 bills)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The ratio in the subtitle, 2.1, is computed from the same group standard deviations as the summary table. Writing it with code keeps the subtitle true if the data or the definition of `tip_pct` changes.
+
+### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: groupby-and-aggregation-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The strip plot shows each bill's tip as a percentage of the total bill, by day from Thursday to Sunday, with smokers and non-smokers side by side. Smokers' tips are much more spread out, with a standard deviation 2.1 times that of non-smokers', and one Sunday tip of about 71% stands far above the rest.
+
+###
+
+Grouping drops rows whose key is missing unless you ask to keep them. A table with a missing smoker value would quietly lose those bills from every group summary.
+
+### Exercise 12
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add tips group summaries
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: groupby-and-aggregation-12
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add tips group summaries\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-aggregation $ git log --oneline -3
+5c1e9a2 Add tips group summaries
+a7d03b4 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Built-in summaries such as the mean and the count run on fast, optimized code. A function you write yourself, like the range above, runs once per group and is much slower on a large table.
+
+## Apply and transforms
+
+A summary returns one number per group, but a group operation can return anything: the top rows of each group, a value for every row, or the coefficients of a model. This section does all three, first on the tips and then on nine years of daily stock prices.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd` that shows, for smokers and for non-smokers, the five bills with the highest tip percentages, using a function you write that returns a table's top rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that shows, for smokers and for non-smokers, the five bills with the highest tip percentages, using a function you write that returns a table's top rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-1-answer
+#| echo: true
+def top(df, n=5, column="tip_pct"):
+    return df.sort_values(column, ascending=False)[:n]
+
+tips = (
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+)
+tips.groupby("smoker").apply(top)
+```
+
+###
+
+A general group operation runs your function on each piece of the table and glues the results back together, labeled by group. The non-smokers' best tip, 0.292, would rank only fourth among the smokers.
+
+### Exercise 2
+
+Change the code to add a column, `day_mean`, holding the mean tip percentage of each bill's day, and print the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-2
+#| echo: false
+learnr2::question(
+  "Change the code to add a column, day_mean, holding the mean tip percentage of each bill's day, and print the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-2-answer
+#| echo: true
+(
+    pd.read_csv("data/tips.csv")
+    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+    .assign(day_mean=lambda d: d.groupby("day")["tip_pct"].transform("mean"))
+    .head()
+)
+```
+
+###
+
+A group *transform* returns one value for every row instead of one per group, so its result fits back into the table as a new column. Every Sunday bill gets the same 0.167, which makes it easy to compare a bill with its own day.
+
+### Exercise 3
+
+Download `stock_px.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-aggregation/data/stock_px.csv` and save it as `data/stock_px.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: apply-and-transforms-3
+#| echo: false
+learnr2::question(
+  "Download stock_px.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/data-aggregation/data/stock_px.csv and save it as data/stock_px.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+data-aggregation $ ls data
+stock_px.csv  tips.csv
+```
+
+###
+
+`stock_px.csv` holds daily closing prices for Apple (AAPL), Microsoft (MSFT), and Exxon Mobil (XOM), along with the S&P 500 index (SPX). The book got the prices from Yahoo Finance.
+
+### Exercise 4
+
+Replace the code with code that reads `data/stock_px.csv` into a DataFrame called `close_px`, with the dates as the row index, and shows an overview of its rows, columns, and types. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-4
+#| echo: false
+learnr2::question(
+  "Replace the code with code that reads data/stock_px.csv into a DataFrame called close_px, with the dates as the row index, and shows an overview of its rows, columns, and types. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-4-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+close_px.info()
+```
+
+###
+
+`close_px` has 2,214 trading days from 2 January 2003 to 14 October 2011, with no missing prices in any of its four columns. With dates as the index, the year of each row can serve as a grouping key.
+
+### Exercise 5
+
+Change the code to compute daily returns, the percentage change in each price from one trading day to the next, drop the empty first row, and count the returns in each year. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-5
+#| echo: false
+learnr2::question(
+  "Change the code to compute daily returns, the percentage change in each price from one trading day to the next, drop the empty first row, and count the returns in each year. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-5-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+rets.groupby(rets.index.year).size()
+```
+
+###
+
+Most years have 251 to 253 trading days, but 2011 has only 199 because the data stop in mid-October. Any statistic for 2011 describes nine and a half months, not a full year.
+
+### Exercise 6
+
+Change the code to compute, for each year, the correlation of each column's daily returns with the S&P 500's, using a function that you apply to each year's rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-6
+#| echo: false
+learnr2::question(
+  "Change the code to compute, for each year, the correlation of each column's daily returns with the S&P 500's, using a function that you apply to each year's rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-6-answer
+#| echo: true
+def spx_corr(group):
+    return group.corrwith(group["SPX"])
+
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+rets.groupby(rets.index.year).apply(spx_corr).round(2)
+```
+
+###
+
+Exxon Mobil's correlation with the index rose from 0.52 in 2006 to 0.86 in 2011, and Apple's from 0.37 in 2004 to around 0.7 from 2009 on. The `SPX` column is 1.0 every year, since any series correlates perfectly with itself.
+
+### Exercise 7
+
+Change the code to compute, for each year, the correlation between Apple's and Microsoft's daily returns. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-7
+#| echo: false
+learnr2::question(
+  "Change the code to compute, for each year, the correlation between Apple's and Microsoft's daily returns. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-7-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+rets.groupby(rets.index.year).apply(lambda g: g["AAPL"].corr(g["MSFT"])).round(2)
+```
+
+###
+
+Apple and Microsoft moved almost independently in 2006, with a correlation of 0.16, but 0.61 in 2008. In a market crash most stocks fall together, so correlations between them tend to rise.
+
+### Exercise 8
+
+Change the code to fit, for each year, a linear regression of Apple's daily returns on the S&P 500's, and show the intercept and slope for each year. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: apply-and-transforms-8
+#| echo: false
+learnr2::question(
+  "Change the code to fit, for each year, a linear regression of Apple's daily returns on the S&P 500's, and show the intercept and slope for each year. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-8-answer
+#| echo: true
+def regress(data, yvar, xvars):
+    return sm.OLS(data[yvar], sm.add_constant(data[xvars])).fit().params
+
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+rets.groupby(rets.index.year).apply(regress, yvar="AAPL", xvars=["SPX"]).round(3)
+```
+
+###
+
+The slope, which investors call *beta*, says how far Apple moved for each 1 percent move in the index, and it fell from 1.766 in 2005 to 0.807 in 2011. Apple tracked the market more closely after 2008 but swung less widely with it.
+
+### Exercise 9
+
+Change the code to plot each stock's yearly correlation with the S&P 500 as a line over the years, one line per stock. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: apply-and-transforms-9
+#| echo: false
+learnr2::question(
+  "Change the code to plot each stock's yearly correlation with the S&P 500 as a line over the years, one line per stock. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-9-answer
+#| echo: true
+#| fig-alt: "Line plot of the yearly correlation of daily returns with the S&P 500 for AAPL, MSFT, and XOM from 2003 to 2011. All three lines rise in 2007 and 2008 and stay high, with AAPL lowest in the early years."
+def spx_corr(group):
+    return group.corrwith(group["SPX"])
+
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+corrs = rets.groupby(rets.index.year).apply(spx_corr)
+corrs[["AAPL", "MSFT", "XOM"]].plot()
+plt.show()
+```
+
+###
+
+All three lines climb from 2006 to 2008 and stay high afterward. Apple's line is the lowest in four of the five years before 2008 and joins the others only after the crash.
+
+### Exercise 10
+
+Finish the plot with company names in the legend, a marker for each year, a title, a subtitle stating the main finding, axis labels, a caption naming the source and dates, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: apply-and-transforms-10
+#| echo: false
+learnr2::question(
+  "Finish the plot with company names in the legend, a marker for each year, a title, a subtitle stating the main finding, axis labels, a caption naming the source and dates, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: apply-and-transforms-10-answer
+#| echo: true
+#| fig-alt: "Line plot with markers of the yearly correlation of daily returns with the S&P 500 for Apple, Microsoft, and Exxon Mobil, 2003 to 2011. From 2008 on, all three stocks tracked the market with correlations of 0.65 or more."
+def spx_corr(group):
+    return group.corrwith(group["SPX"])
+
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+rets = close_px.pct_change().dropna()
+corrs = (
+    rets.groupby(rets.index.year).apply(spx_corr)
+    [["AAPL", "MSFT", "XOM"]]
+    .rename(columns={"AAPL": "Apple", "MSFT": "Microsoft", "XOM": "Exxon Mobil"})
+)
+low = corrs.loc[2008:].min().min()
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+corrs.plot(ax=ax, marker="o")
+fig.suptitle("Correlation of Daily Stock Returns with the S&P 500", fontweight="bold")
+ax.set_title(f"From 2008 on, all three stocks tracked the market with correlations of {low:.2f} or more", fontsize=10)
+ax.set_xlabel("Year")
+ax.set_ylabel("Correlation with the S&P 500")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: stock_px.csv from Python for Data Analysis, 3rd edition (2003 to 14 October 2011)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The lowest correlation from 2008 on is Microsoft's 0.65 in 2009, while Apple's was as low as 0.37 in 2004. The 2011 points rest on only 199 trading days, so they are less certain than the others.
+
+### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: apply-and-transforms-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows, for each year from 2003 to 2011, how closely the daily returns of Apple, Microsoft, and Exxon Mobil moved with the S&P 500. All three correlations rose around 2008, and from then on every one was 0.65 or more.
+
+###
+
+Applying a general function to each group is flexible but slow, because the function runs once per group in Python. When built-in summaries can do the job, as with a group mean subtracted from each row, combining them directly is usually much faster.
+
+## Summary
+
+This tutorial covered [Chapter 10: Data Aggregation and Group Operations](https://wesmckinney.com/book/data-aggregation.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You split data into groups, summarized each group, and combined the results, using **pandas** for the grouping, **statsmodels** for a regression in each group, and **seaborn** for the plots, on the book's restaurant tips and stock price data.
+
+For more, read Hadley Wickham's paper ["The Split-Apply-Combine Strategy for Data Analysis"](https://www.jstatsoft.org/article/view/v040i01) and the **pandas** user guide on [group by](https://pandas.pydata.org/docs/user_guide/groupby.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `data-aggregation` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your data-aggregation repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/data-aggregation/blob/main/work.qmd
+```
+
+###
+
+Both plots on your page rest on group operations, one on standard deviations by smoking status and the other on correlations by year. Neither plot needed a loop, because the grouping did the splitting and combining.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/data-aggregation/work.html
+```
+
+###
+
+Grouping by time periods, such as the years used here, is so common with dated data that **pandas** has a special version of it called resampling. It turns daily data into monthly or yearly data in one step.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-aggregation")
+```

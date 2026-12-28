@@ -1,0 +1,957 @@
+---
+title: "Time Series"
+subtitle: "Dates, time zones, and quarterly periods with the book's US economic data, then resampling and moving windows with its daily stock prices."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Time Series](https://wesmckinney.com/book/time-series.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will parse dates, build date ranges, convert time zones, and index data by periods, then resample and smooth daily data with moving windows, using **[pandas](https://pandas.pydata.org/docs/)** and **[Matplotlib](https://matplotlib.org/stable/)** on the book's US economic and stock price data. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `time-series`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Time Series"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named time-series. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Time Series\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+A *time series* is anything measured repeatedly over time, and it may be *fixed frequency*, with observations at regular steps such as every quarter, or irregular. The chapter marks time in three main ways, with timestamps for instants, periods for spans such as a month, and intervals between a start and an end.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `numpy as np`, `pandas as pd`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports numpy as np, pandas as pd, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+**pandas** began in finance, where prices arrive every trading day, so its time series tools run deep. Python's own `datetime` module provides the basic date, time, and time difference types that **pandas** builds on.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `time-series` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the time-series repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+time-series $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+This tutorial uses two files from the book's repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), the quarterly US economic data and nine years of daily stock prices. Copies of both ship with this tutorial, so the download links below always work.
+
+## Dates, ranges, periods, and time zones
+
+**pandas** can store a moment in time, a regular sequence of moments, or a span such as a quarter, and it knows about calendars and time zones. This section tries each idea on the chapter's small examples and then indexes fifty years of US economic data by quarter.
+
+### Exercise 1
+
+Add a chunk that converts the strings `"2011-07-06 12:00:00"` and `"2011-08-06 00:00:00"`, plus a missing value, into **pandas** dates and prints the result. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that converts the strings \"2011-07-06 12:00:00\" and \"2011-08-06 00:00:00\", plus a missing value, into pandas dates and prints the result. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-1-answer
+#| echo: true
+pd.to_datetime(["2011-07-06 12:00:00", "2011-08-06 00:00:00", None])
+```
+
+###
+
+The missing value becomes `NaT`, short for "Not a Time," the missing value for dates. **pandas** 3 stores these dates to the microsecond, as the type `datetime64[us]` shows, where the book's older output shows nanoseconds.
+
+### Exercise 2
+
+Change the code to make the sequence of dates holding the last weekday of every month of 2000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-2
+#| echo: false
+learnr2::question(
+  "Change the code to make the sequence of dates holding the last weekday of every month of 2000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-2-answer
+#| echo: true
+pd.date_range("2000-01-01", "2000-12-31", freq="BME")
+```
+
+###
+
+Most months end on their last calendar day, but April, September, and December 2000 end on the 28th, 29th, and 29th, because their last days fell on a weekend. A frequency like this, tied to the calendar rather than to a fixed number of days, is an *anchored* frequency.
+
+### Exercise 3
+
+Change the code to make six daily timestamps at 9:30 a.m. starting on 9 March 2012, mark them as New York time, and convert them to UTC. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-3
+#| echo: false
+learnr2::question(
+  "Change the code to make six daily timestamps at 9:30 a.m. starting on 9 March 2012, mark them as New York time, and convert them to UTC. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-3-answer
+#| echo: true
+pd.date_range("2012-03-09 09:30", periods=6).tz_localize("America/New_York").tz_convert("UTC")
+```
+
+###
+
+The same 9:30 a.m. in New York is 14:30 UTC for the first two days and 13:30 UTC from 11 March on, the day US daylight saving time began in 2012. Many analysts store times in UTC, the international standard that never shifts for daylight saving, and convert to local time only for display.
+
+### Exercise 4
+
+Download `macrodata.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/time-series/data/macrodata.csv` and save it as `data/macrodata.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-4
+#| echo: false
+learnr2::question(
+  "Download macrodata.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/time-series/data/macrodata.csv and save it as data/macrodata.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+time-series $ ls data
+macrodata.csv
+```
+
+###
+
+`macrodata.csv` holds 203 quarters of US economic measures, from the first quarter of 1959 to the third quarter of 2009, and the same table ships with **[statsmodels](https://www.statsmodels.org/stable/)**. Its `infl` column is the quarter's change in prices stated at an annual rate, with a placeholder 0.00 in the first quarter.
+
+### Exercise 5
+
+Start a new chunk at the bottom of `work.qmd` that reads `data/macrodata.csv` into a DataFrame called `macro` and shows the year, quarter, `cpi`, and `infl` columns of the first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-5
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads data/macrodata.csv into a DataFrame called macro and shows the year, quarter, cpi, and infl columns of the first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-5-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro[["year", "quarter", "cpi", "infl"]].head()
+```
+
+###
+
+The time of each row is split across two columns, `year` and `quarter`, and the rows are simply numbered 0, 1, 2. Combining the two columns into one time index lets **pandas** select, shift, and plot by quarter.
+
+### Exercise 6
+
+Change the code to combine `year` and `quarter` into a quarterly period index for `macro`, in place of the row numbers, and print the `infl` column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-6
+#| echo: false
+learnr2::question(
+  "Change the code to combine year and quarter into a quarterly period index for macro, in place of the row numbers, and print the infl column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-6-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+macro["infl"]
+```
+
+###
+
+A *period* is a span of time, such as the whole first quarter of 1959, rather than an instant. The frequency `Q-DEC` means quarters of a year that ends in December, and older code built the same index with `pd.PeriodIndex(year=..., quarter=...)`, a form that current **pandas** has removed.
+
+### Exercise 7
+
+Change the code to show the first and last day of each of the first four quarters in the index. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the first and last day of each of the first four quarters in the index. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-7-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+quarters = macro.index[:4]
+pd.DataFrame({"start": quarters.asfreq("D", how="start"), "end": quarters.asfreq("D", how="end")}, index=quarters)
+```
+
+###
+
+Converting a period to a finer frequency needs a choice of where in the span to land, here its first or last day. Fiscal years change the answer, since under a year ending in January the fourth quarter of 2012 covers the three months from November 2011 to January 2012.
+
+### Exercise 8
+
+Change the code to show `cpi`, `infl`, and `unemp` for the four quarters of 2008, selecting them by year. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-8
+#| echo: false
+learnr2::question(
+  "Change the code to show cpi, infl, and unemp for the four quarters of 2008, selecting them by year. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-8-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+macro.loc["2008", ["cpi", "infl", "unemp"]]
+```
+
+###
+
+Passing just `"2008"` selects every quarter inside that year, because each period knows which year it belongs to. The price index fell in the third and fourth quarters, giving annualized inflation of -3.16 and -8.79 percent, while unemployment climbed from 4.9 to 6.9 percent.
+
+### Exercise 9
+
+Change the code to add a column, `yoy`, holding the percentage change in `cpi` from the same quarter a year earlier, and show `infl` and `yoy` for 2008 and 2009, rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-9
+#| echo: false
+learnr2::question(
+  "Change the code to add a column, yoy, holding the percentage change in cpi from the same quarter a year earlier, and show infl and yoy for 2008 and 2009, rounded to two decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-9-answer
+#| echo: true
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+macro["yoy"] = (macro["cpi"] / macro["cpi"].shift(4) - 1) * 100
+macro.loc["2008":"2009", ["infl", "yoy"]].round(2)
+```
+
+###
+
+Shifting a series moves its values forward by a number of rows while leaving the index alone, so the shift of four rows lines each quarter up with the same quarter a year before. Year-over-year inflation moves far more calmly than the annualized quarterly rate, which swung from 8.53 to -8.79 percent in two quarters, and it turned negative from the end of 2008 through 2009.
+
+### Exercise 10
+
+Change the code to draw a line plot of `infl` and `yoy` from 1960 on. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-10
+#| echo: false
+learnr2::question(
+  "Change the code to draw a line plot of infl and yoy from 1960 on. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-10-answer
+#| echo: true
+#| fig-alt: "Line plot of annualized quarterly inflation and year-over-year inflation from 1960 to 2009, with quarters on the x-axis. Both lines peak around 1980, and the quarterly line is much more jagged, plunging below -8 in 2008."
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+macro["yoy"] = (macro["cpi"] / macro["cpi"].shift(4) - 1) * 100
+macro.loc["1960":, ["infl", "yoy"]].plot()
+plt.show()
+```
+
+###
+
+**pandas** plots a period index directly and labels the axis with years. The jagged quarterly line and the smoother yearly line tell the same story, with peaks around 1974 and 1980, but the quarterly one exaggerates every bump.
+
+### Exercise 11
+
+Finish the plot with readable legend labels, a title, a subtitle stating the main finding, axis labels, percent tick labels, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-11
+#| echo: false
+learnr2::question(
+  "Finish the plot with readable legend labels, a title, a subtitle stating the main finding, axis labels, percent tick labels, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: dates-ranges-periods-and-time-zones-11-answer
+#| echo: true
+#| fig-alt: "Line plot of US consumer price inflation by quarter from 1960 to 2009, as the annualized quarterly change and as the change from a year earlier. Year-over-year inflation peaked at 14.6% in 1980 and was negative only in 2008 and 2009."
+macro = pd.read_csv("data/macrodata.csv")
+macro.index = pd.PeriodIndex.from_fields(year=macro["year"], quarter=macro["quarter"], freq="Q-DEC")
+macro["yoy"] = (macro["cpi"] / macro["cpi"].shift(4) - 1) * 100
+inflation = macro.loc["1960":, ["infl", "yoy"]].rename(
+    columns={"infl": "Quarterly change, annualized", "yoy": "Change from a year earlier"}
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+inflation.plot(ax=ax)
+ax.axhline(0, color="gray", linewidth=0.8)
+fig.suptitle("US Consumer Price Inflation, 1960 to 2009", fontweight="bold")
+ax.set_title(f"Year-over-year inflation peaked at {macro['yoy'].max():.1f}% in 1980 and was negative only in 2008-09", fontsize=10)
+ax.set_xlabel("Quarter")
+ax.set_ylabel("Inflation rate")
+ax.yaxis.set_major_formatter("{x:.0f}%")
+ax.legend(frameon=False, loc="lower left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: macrodata.csv from Python for Data Analysis, 3rd edition (quarterly, 1960 to 2009)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The year-over-year peak of 14.6 percent came in the first quarter of 1980, right after the quarterly rate's own peak. Its only negative values are the four quarters from late 2008 to the third quarter of 2009, the lowest being -1.89 percent.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows US consumer price inflation for each quarter from 1960 to 2009, measured two ways, as the quarter's change at an annual rate and as the change from a year earlier. Year-over-year inflation peaked at 14.6% in 1980 and was negative only in 2008 and 2009, while the quarterly rate swings much more.
+
+###
+
+Data stamped with a time zone and data without one cannot be combined directly, and **pandas** raises an error if you try. Combining two series in different time zones works, and the result comes back in UTC.
+
+### Exercise 13
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add quarterly inflation plot
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: dates-ranges-periods-and-time-zones-13
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add quarterly inflation plot\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+time-series $ git log --oneline -3
+e4b7a90 Add quarterly inflation plot
+71c2d5f Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Quarterly figures like these are often reported against a fiscal year that ends in a month other than December. **pandas** supports all twelve choices, so the same label, such as 2012Q4, can name different months for different companies.
+
+## Resampling and moving windows
+
+Daily data are often too detailed or too noisy to read directly. This section changes the frequency of the book's daily stock prices and smooths them with moving windows, ending on how closely each stock followed the market.
+
+### Exercise 1
+
+Download `stock_px.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/time-series/data/stock_px.csv` and save it as `data/stock_px.csv`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: resampling-and-moving-windows-1
+#| echo: false
+learnr2::question(
+  "Download stock_px.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/time-series/data/stock_px.csv and save it as data/stock_px.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+time-series $ ls data
+macrodata.csv  stock_px.csv
+```
+
+###
+
+`stock_px.csv` holds daily closing prices for Apple (AAPL), Microsoft (MSFT), and Exxon Mobil (XOM), along with the S&P 500 index (SPX), which the book got from Yahoo Finance. The prices run from 2 January 2003 to 14 October 2011.
+
+### Exercise 2
+
+Start a new chunk that reads `data/stock_px.csv` with its dates as the index, keeps the Apple, Microsoft, and Exxon Mobil columns in a DataFrame called `close_px`, and prints its size and last five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: resampling-and-moving-windows-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk that reads data/stock_px.csv with its dates as the index, keeps the Apple, Microsoft, and Exxon Mobil columns in a DataFrame called close_px, and prints its size and last five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-2-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)[["AAPL", "MSFT", "XOM"]]
+print(close_px.shape)
+close_px.tail()
+```
+
+###
+
+`close_px` has 2,214 rows, one per trading day, so its dates have no fixed frequency. Weekends are missing, and so is any weekday on which the market was closed.
+
+### Exercise 3
+
+Change the code to convert `close_px` to business-day frequency without filling anything in, and show the business days that have no prices. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: resampling-and-moving-windows-3
+#| echo: false
+learnr2::question(
+  "Change the code to convert close_px to business-day frequency without filling anything in, and show the business days that have no prices. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-3-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)[["AAPL", "MSFT", "XOM"]]
+close_px.resample("B").asfreq().loc[lambda d: d["AAPL"].isna()]
+```
+
+###
+
+Converting to every weekday adds 78 rows with no prices, the market holidays, such as Martin Luther King Jr. Day on 20 January 2003 and Good Friday on 18 April 2003. The chapter fills each holiday with the previous day's price, which keeps the dates evenly spaced for moving windows.
+
+### Exercise 4
+
+Change the code to show, for each calendar year, Apple's first, highest, lowest, and last closing price. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: resampling-and-moving-windows-4
+#| echo: false
+learnr2::question(
+  "Change the code to show, for each calendar year, Apple's first, highest, lowest, and last closing price. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-4-answer
+#| echo: true
+close_px = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)[["AAPL", "MSFT", "XOM"]]
+close_px["AAPL"].resample("YE").ohlc()
+```
+
+###
+
+Going from a higher frequency to a lower one, here from days to years, is *downsampling*, and the four values open, high, low, and close are a standard finance summary of each year. Apple opened 2008 at 194.84 and closed it at 85.35, then more than doubled in 2009.
+
+### Exercise 5
+
+In your own words, what is downsampling?
+
+```{r}
+#| label: resampling-and-moving-windows-5
+#| echo: false
+learnr2::question(
+  "In your own words, what is downsampling?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Downsampling is turning data at a higher frequency into data at a lower frequency, such as daily prices into yearly values. Each new period summarizes all the observations that fall inside it, for example with their first, highest, lowest, and last values.
+
+###
+
+The opposite, going from a lower to a higher frequency, is *upsampling*, and it creates rows with no values, which must be left empty or filled. The business-day conversion two exercises back was a kind of upsampling that added the holidays.
+
+### Exercise 6
+
+Change the code to fill in each missing business day with the previous price, then plot Apple's price together with its 250-day moving average. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: resampling-and-moving-windows-6
+#| echo: false
+learnr2::question(
+  "Change the code to fill in each missing business day with the previous price, then plot Apple's price together with its 250-day moving average. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-6-answer
+#| echo: true
+#| fig-alt: "Line plot of Apple's daily price from 2003 to 2011 with its 250-day moving average. The price climbs from under 10 to over 400, and the smoother average line starts in late 2003, trailing below the price except after the 2008 crash."
+close_px = (
+    pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+    [["AAPL", "MSFT", "XOM"]]
+    .resample("B")
+    .ffill()
+)
+fig, ax = plt.subplots()
+close_px["AAPL"].plot(ax=ax, label="AAPL")
+close_px["AAPL"].rolling(250).mean().plot(ax=ax, label="250-day moving average")
+ax.legend()
+plt.show()
+```
+
+###
+
+A moving window function computes a statistic over a window that slides along the series, here the mean of the latest 250 business days, about one year. The average line starts only in December 2003, once 250 values are available, and it lags every turn in the price.
+
+### Exercise 7
+
+Change the code to plot Apple's price for 2006 and 2007 together with a 30-day simple moving average, needing at least 20 days, and an exponentially weighted moving average with a span of 30 days. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: resampling-and-moving-windows-7
+#| echo: false
+learnr2::question(
+  "Change the code to plot Apple's price for 2006 and 2007 together with a 30-day simple moving average, needing at least 20 days, and an exponentially weighted moving average with a span of 30 days. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-7-answer
+#| echo: true
+#| fig-alt: "Line plot of Apple's daily price in 2006 and 2007 with a 30-day simple moving average and a 30-day exponentially weighted moving average. The price falls to about 51 in mid-2006 and rises to about 200 by the end of 2007, and the weighted average hugs the price more closely than the simple one."
+close_px = (
+    pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True)
+    [["AAPL", "MSFT", "XOM"]]
+    .resample("B")
+    .ffill()
+)
+aapl_px = close_px["AAPL"].loc["2006":"2007"]
+fig, ax = plt.subplots()
+aapl_px.plot(ax=ax, style="k-", label="Price")
+aapl_px.rolling(30, min_periods=20).mean().plot(ax=ax, style="k--", label="Simple moving average")
+aapl_px.ewm(span=30).mean().plot(ax=ax, label="Exponentially weighted")
+ax.legend()
+plt.show()
+```
+
+###
+
+An *exponentially weighted* average gives the most weight to the latest values, with weights shrinking steadily into the past, so it adapts to a change faster than a simple average of the same span. In late 2007, as the price climbed toward 200, the weighted line stayed closer to it than the dashed simple average.
+
+### Exercise 8
+
+Replace the code with code that computes daily returns for all four columns of `data/stock_px.csv` and plots each stock's correlation with the S&P 500 over a moving window of 125 trading days, needing at least 100. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: resampling-and-moving-windows-8
+#| echo: false
+learnr2::question(
+  "Replace the code with code that computes daily returns for all four columns of data/stock_px.csv and plots each stock's correlation with the S&P 500 over a moving window of 125 trading days, needing at least 100. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-8-answer
+#| echo: true
+#| fig-alt: "Line plot of the 125-day moving correlation of daily returns with the S&P 500 for AAPL, MSFT, and XOM, from 2003 to 2011. The lines wander between about 0.2 and 0.9, and all three sit mostly above 0.6 from late 2008 on."
+rets = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True).pct_change()
+corr = rets[["AAPL", "MSFT", "XOM"]].rolling(125, min_periods=100).corr(rets["SPX"])
+corr.plot()
+plt.show()
+```
+
+###
+
+A correlation over a moving window needs two series, so each stock's window of returns is paired with the same window of S&P 500 returns. About 125 trading days make six months, and the lines begin in late May 2003, once 100 returns are available.
+
+### Exercise 9
+
+Finish the plot with company names in the legend, a title, a subtitle stating the main finding, axis labels, a caption naming the source and dates, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: resampling-and-moving-windows-9
+#| echo: false
+learnr2::question(
+  "Finish the plot with company names in the legend, a title, a subtitle stating the main finding, axis labels, a caption naming the source and dates, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: resampling-and-moving-windows-9-answer
+#| echo: true
+#| fig-alt: "Line plot of the six-month moving correlation of daily returns with the S&P 500 for Apple, Microsoft, and Exxon Mobil, 2003 to 2011. Apple's correlation rose from 0.20 in February 2005 to 0.80 in October 2008."
+rets = pd.read_csv("data/stock_px.csv", index_col=0, parse_dates=True).pct_change()
+corr = rets[["AAPL", "MSFT", "XOM"]].rolling(125, min_periods=100).corr(rets["SPX"])
+corr = corr.rename(columns={"AAPL": "Apple", "MSFT": "Microsoft", "XOM": "Exxon Mobil"})
+low, high = corr["Apple"].idxmin(), corr["Apple"].idxmax()
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+corr.plot(ax=ax, linewidth=1)
+fig.suptitle("Six-Month Correlation of Daily Returns with the S&P 500", fontweight="bold")
+ax.set_title(f"Apple's correlation rose from {corr['Apple'].min():.2f} in {low:%B %Y} to {corr['Apple'].max():.2f} in {high:%B %Y}", fontsize=10)
+ax.set_xlabel("Date")
+ax.set_ylabel("Correlation over 125 trading days")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: stock_px.csv from Python for Data Analysis, 3rd edition (2003 to 14 October 2011)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Apple's lowest correlation, 0.20, came in February 2005, and its highest, 0.80, in October 2008, in the middle of the crash. Exxon Mobil's correlation reached 0.91 by the last day of the data.
+
+### Exercise 10
+
+Describe what this graphic shows.
+
+```{r}
+#| label: resampling-and-moving-windows-10
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows, for each day from 2003 to 2011, how closely the daily returns of Apple, Microsoft, and Exxon Mobil moved with the S&P 500 over the previous six months. Apple's correlation rose from 0.20 in February 2005 to 0.80 in October 2008, and Exxon Mobil's reached 0.91 at the end of the data.
+
+###
+
+A moving window can also run a function you write, as long as it turns each window into one number. The chapter uses one to find, in each year-long window, the percentile rank of a 2 percent daily gain for Apple.
+
+## Summary
+
+This tutorial covered [Chapter 11: Time Series](https://wesmckinney.com/book/time-series.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You parsed dates, built date ranges, converted time zones, and indexed data by periods, then resampled and smoothed daily data with moving windows, using **pandas** and **Matplotlib** on the book's US economic and stock price data.
+
+For more, read the **pandas** user guide on [time series and date functionality](https://pandas.pydata.org/docs/user_guide/timeseries.html) and on [windowing operations](https://pandas.pydata.org/docs/user_guide/window.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `time-series` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your time-series repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/time-series/blob/main/work.qmd
+```
+
+###
+
+Your two plots use the two kinds of time index from the chapter, quarterly periods for the economic data and daily timestamps for the stock prices. Each suits its data, since a quarter's inflation describes a span while a closing price belongs to one day.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/time-series/work.html
+```
+
+###
+
+The chapter closes by noting that time series call for their own kinds of analysis and transformation. Shifting, resampling, and moving windows, all used on your page, are the core of that toolkit.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "time-series")
+```
