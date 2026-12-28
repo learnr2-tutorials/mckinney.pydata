@@ -1,0 +1,1107 @@
+---
+title: "Python Language Basics, IPython, and Jupyter Notebooks"
+subtitle: "References, types, strings and their encodings, dates, loops, and why a range costs almost no memory."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import sys
+from datetime import datetime
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 2: Python Language Basics, IPython, and Jupyter Notebooks](https://wesmckinney.com/book/python-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will work through how Python handles names, objects, numbers, strings, dates, and loops, using **[pandas](https://pandas.pydata.org/docs/)** and **[Matplotlib](https://matplotlib.org/stable/)** to tabulate and plot the results of the chapter's own examples. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `python-basics`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Python Language Basics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named python-basics. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Python Language Basics\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+This chapter and the next give just enough of the Python language to follow the rest of the book. The more fluent you are with Python's built-in types, the easier it is to wrangle a messy dataset into a tidy table.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `sys`, imports `datetime` from `datetime`, and imports `pandas as pd` and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports sys, imports datetime from datetime, and imports pandas as pd and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import sys
+from datetime import datetime
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+A *module* is just a file of Python code ending in `.py`, and `import` makes its contents available, optionally under a shorter name with `as`. `sys` and `datetime` come with Python itself, in its standard library, while **pandas** and **Matplotlib** are installed separately.
+
+## Language semantics, numbers, and strings
+
+Python is designed to be readable, simple, and explicit. This section runs a script, then uses the chapter's own small examples to see how Python treats names, objects, numbers, and text.
+
+### Exercise 1
+
+Create a file, `hello_world.py`, in the top level of your repo, containing one line that prints `Hello world`. In the bash Terminal, run `python hello_world.py`.
+
+CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-1
+#| echo: false
+learnr2::question(
+  "Create a file, hello_world.py, in the top level of your repo, containing one line that prints Hello world. In the bash Terminal, run python hello_world.py. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+python-basics $ python hello_world.py
+Hello world
+```
+
+###
+
+Python is an *interpreted* language, so the interpreter runs a program one statement at a time instead of compiling it first. Data analysts mostly work in **[IPython](https://ipython.readthedocs.io/)**, an enhanced interactive interpreter, or in **[Jupyter](https://docs.jupyter.org/)** notebooks, and Quarto runs the Python chunks in your `work.qmd` through the same Jupyter machinery.
+
+### Exercise 2
+
+Add a chunk that defines a function, `add_numbers`, which adds two numbers and has a docstring saying so, and then prints the function's built-in help. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that defines a function, add_numbers, which adds two numbers and has a docstring saying so, and then prints the function's built-in help. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-2-answer
+#| echo: true
+def add_numbers(a, b):
+    """Add two numbers together and return the sum."""
+    return a + b
+
+help(add_numbers)
+```
+
+###
+
+In IPython or Jupyter, typing a question mark after a name, as in `add_numbers?`, shows the same information, which the chapter calls *object introspection*. Pressing Tab after a few characters completes names, methods, and even file paths, another time saver these tools add.
+
+### Exercise 3
+
+Change the code to make a list `a` holding 1, 2, and 3, assign `a` to a new name `b`, append 4 to `a`, and print both `a` and `b`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-3
+#| echo: false
+learnr2::question(
+  "Change the code to make a list a holding 1, 2, and 3, assign a to a new name b, append 4 to a, and print both a and b. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-3-answer
+#| echo: true
+a = [1, 2, 3]
+b = a
+a.append(4)
+print(a)
+print(b)
+```
+
+###
+
+Assigning a variable in Python creates a *reference*, a name bound to an object, rather than a copy of the data. `a` and `b` are two names for one list, so a change made through `a` shows up through `b`.
+
+### Exercise 4
+
+In your own words, what is a reference in Python?
+
+```{r}
+#| label: language-semantics-numbers-and-strings-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is a reference in Python?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A reference is a name that points to an object. Assigning one variable to another makes a second name for the same object, not a copy, so changing the object through either name changes what both names show.
+
+###
+
+Passing an object to a function also hands over a reference, not a copy. A function can therefore change a list you give it, which matters once your objects are large datasets.
+
+### Exercise 5
+
+Change the code to also make `c`, a new list built from `a`. Show whether `a` and `b` are the same object, whether `a` and `c` are the same object, and whether `a` and `c` are equal. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-5
+#| echo: false
+learnr2::question(
+  "Change the code to also make c, a new list built from a. Show whether a and b are the same object, whether a and c are the same object, and whether a and c are equal. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-5-answer
+#| echo: true
+a = [1, 2, 3, 4]
+b = a
+c = list(a)
+print(a is b)
+print(a is c)
+print(a == c)
+```
+
+###
+
+`is` asks whether two names point to the very same object, while `==` asks whether two objects hold equal values. Building a new list from `a` makes a copy, so `c` equals `a` without being `a`.
+
+### Exercise 6
+
+Change the code to try replacing the last element of the list `["foo", 2, [4, 5]]` with the tuple `(3, 4)`, and the second element of the tuple `(3, 5, (4, 5))` with `"four"`. Print the changed list and the error message from the tuple. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-6
+#| echo: false
+learnr2::question(
+  "Change the code to try replacing the last element of the list [\"foo\", 2, [4, 5]] with the tuple (3, 4), and the second element of the tuple (3, 5, (4, 5)) with \"four\". Print the changed list and the error message from the tuple. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-6-answer
+#| echo: true
+a_list = ["foo", 2, [4, 5]]
+a_list[2] = (3, 4)
+print(a_list)
+
+a_tuple = (3, 5, (4, 5))
+try:
+    a_tuple[1] = "four"
+except TypeError as error:
+    print(error)
+```
+
+###
+
+Lists, dictionaries, and **[NumPy](https://numpy.org/doc/stable/)** arrays are *mutable*, so their contents can change, while strings and tuples are *immutable*. Changing an object in place is a side effect, and the chapter advises keeping side effects rare and clearly documented.
+
+### Exercise 7
+
+Change the code to give one name the integer 5 and then the string `"foo"`, printing its type each time. Then print the error message Python gives when adding the string `"5"` to the number 5. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-7
+#| echo: false
+learnr2::question(
+  "Change the code to give one name the integer 5 and then the string \"foo\", printing its type each time. Then print the error message Python gives when adding the string \"5\" to the number 5. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-7-answer
+#| echo: true
+a = 5
+print(type(a))
+a = "foo"
+print(type(a))
+
+try:
+    "5" + 5
+except TypeError as error:
+    print(error)
+```
+
+###
+
+A Python variable has no type of its own, because the type lives in the object it refers to. Python is still *strongly typed*: it refuses to quietly turn `"5"` into a number, and converts types on its own only in a few safe cases, such as an integer in a division with a float.
+
+### Exercise 8
+
+Change the code to show 17239871 raised to the sixth power, 3 divided by 2, and 3 divided by 2 with the remainder dropped. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-8
+#| echo: false
+learnr2::question(
+  "Change the code to show 17239871 raised to the sixth power, 3 divided by 2, and 3 divided by 2 with the remainder dropped. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-8-answer
+#| echo: true
+print(17239871 ** 6)
+print(3 / 2)
+print(3 // 2)
+```
+
+###
+
+A Python integer can be as large as memory allows, so the sixth power keeps all 44 of its digits, while a float is a double-precision number with about 16 significant digits. Ordinary division always returns a float, even 3 by 2, and floor division with `//` drops the fractional part.
+
+### Exercise 9
+
+Change the code to print a sentence saying what 10 pesos are worth in US dollars at 88.46 pesos per dollar, with the dollar amount shown to two decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-9
+#| echo: false
+learnr2::question(
+  "Change the code to print a sentence saying what 10 pesos are worth in US dollars at 88.46 pesos per dollar, with the dollar amount shown to two decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-9-answer
+#| echo: true
+amount = 10
+rate = 88.46
+currency = "Pesos"
+print(f"{amount} {currency} is worth US${amount / rate:.2f}")
+```
+
+###
+
+An *f-string*, a string literal with an `f` before its opening quote, fills each pair of braces with the value of the expression inside, and `:.2f` asks for two decimal places. Strings are immutable, so methods such as `replace()` return a new string and leave the original alone.
+
+### Exercise 10
+
+Change the code to make a table of how many bytes the words `"python"` and `"español"` take in each of four encodings: UTF-8, Latin-1, UTF-16, and UTF-16-LE. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-10
+#| echo: false
+learnr2::question(
+  "Change the code to make a table of how many bytes the words \"python\" and \"español\" take in each of four encodings: UTF-8, Latin-1, UTF-16, and UTF-16-LE. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-10-answer
+#| echo: true
+words = ["python", "español"]
+encodings = ["utf-8", "latin1", "utf-16", "utf-16le"]
+pd.DataFrame(
+    {encoding: [len(word.encode(encoding)) for word in words] for encoding in encodings},
+    index=words
+)
+```
+
+###
+
+A Python string is a sequence of Unicode characters, and *encoding* it turns those characters into raw bytes for a file or a network. Both words have six or seven letters, yet they take anywhere from 6 to 16 bytes depending on the encoding.
+
+### Exercise 11
+
+Change the code to draw a grouped bar chart of those byte counts, with one group per encoding and one bar per word. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-11
+#| echo: false
+learnr2::question(
+  "Change the code to draw a grouped bar chart of those byte counts, with one group per encoding and one bar per word. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of the number of bytes the words python and español take in four encodings. Both words need the fewest bytes in Latin-1 and UTF-8 and the most in UTF-16."
+words = ["python", "español"]
+encodings = ["utf-8", "latin1", "utf-16", "utf-16le"]
+sizes = pd.DataFrame(
+    {word: [len(word.encode(encoding)) for encoding in encodings] for word in words},
+    index=encodings
+)
+
+ax = sizes.plot.bar(rot=0)
+plt.show()
+```
+
+###
+
+`"python"` takes the same 6 bytes in UTF-8 and Latin-1, because both store a plain English letter in one byte. `"español"` differs by one byte, 8 against 7, because UTF-8 needs two bytes for the ñ.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: language-semantics-numbers-and-strings-12-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of bytes needed to store the words python and español in four encodings. UTF-8 uses one byte per letter except two for the ñ, Latin-1 uses one per letter, and UTF-16 uses two per letter, plus two more in plain UTF-16."
+words = ["python", "español"]
+encodings = ["utf-8", "latin1", "utf-16", "utf-16le"]
+sizes = pd.DataFrame(
+    {word: [len(word.encode(encoding)) for encoding in encodings] for word in words},
+    index=["UTF-8", "Latin-1", "UTF-16", "UTF-16-LE"]
+)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+sizes.plot.bar(ax=ax, rot=0)
+fig.suptitle("Bytes Needed to Store Two Words, by Encoding", fontweight="bold")
+ax.set_title("UTF-8 uses one byte per plain letter and two for the ñ, while UTF-16 uses two per letter", fontsize=9.5)
+ax.set_xlabel("Encoding")
+ax.set_ylabel("Bytes")
+ax.legend(title="Word", frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, "Source: example strings from Python for Data Analysis, 3rd edition, chapter 2", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The two extra bytes in plain UTF-16 are a *byte order mark*, which tells a reader in which order the bytes of each character come. UTF-8 is the encoding to prefer today, but older files still turn up in others, so knowing a file's encoding is part of reading it correctly.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows how many bytes the words "python" and "español" take in four encodings. UTF-8 and Latin-1 need 6 to 8 bytes, with UTF-8 spending an extra byte on the ñ, while the UTF-16 encodings need 12 to 16 bytes.
+
+###
+
+Text in a file is always stored as bytes, so reading it means decoding those bytes with the right encoding. Decoding with the wrong one gives garbled letters or an error, a common snag with data files from older systems.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add string encoding comparison
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: language-semantics-numbers-and-strings-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add string encoding comparison\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+python-basics $ git log --oneline -3
+8d41c7e Add string encoding comparison
+2a9f0b3 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Python marks blocks of code with indentation, not braces, and a colon starts each indented block. The chapter recommends four spaces per level, which most editors, including VS Code, insert for you.
+
+## Booleans, dates, and control flow
+
+Python's remaining scalar types are Booleans, `None`, and dates and times, and its control flow keywords decide which code runs and how often. This section works the chapter's examples of each and ends by measuring how little memory a range of numbers needs.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Convert the string `"3.14159"` to a float, that float to an integer and to a Boolean, and the number 0 to a Boolean, printing each result with its type. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Convert the string \"3.14159\" to a float, that float to an integer and to a Boolean, and the number 0 to a Boolean, printing each result with its type. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-1-answer
+#| echo: true
+fval = float("3.14159")
+for value in [fval, int(fval), bool(fval), bool(0)]:
+    print(value, type(value))
+```
+
+###
+
+The names of the types `str`, `bool`, `int`, and `float` double as functions that convert a value to that type. Converting to an integer drops the decimals, and almost any nonzero value becomes `True` as a Boolean, while zero becomes `False`.
+
+### Exercise 2
+
+Change the code to define a function that adds two numbers and multiplies the sum by a third number only when one is given. Show its result for 5 and 6, without and with a third number of 10. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-2
+#| echo: false
+learnr2::question(
+  "Change the code to define a function that adds two numbers and multiplies the sum by a third number only when one is given. Show its result for 5 and 6, without and with a third number of 10. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-2-answer
+#| echo: true
+def add_and_maybe_multiply(a, b, c=None):
+    result = a + b
+    if c is not None:
+        result = result * c
+    return result
+
+print(add_and_maybe_multiply(5, 6))
+print(add_and_maybe_multiply(5, 6, 10))
+```
+
+###
+
+`None` is Python's null value, and since only one `None` object exists, the test `is None` is the reliable way to check for it. A default of `None` is the usual way to make a function argument optional, as `c` is here.
+
+### Exercise 3
+
+Change the code to make the date and time 29 October 2011 at 20:30:21, and print it formatted as year, month, and day, then hours and minutes. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-3
+#| echo: false
+learnr2::question(
+  "Change the code to make the date and time 29 October 2011 at 20:30:21, and print it formatted as year, month, and day, then hours and minutes. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-3-answer
+#| echo: true
+dt = datetime(2011, 10, 29, 20, 30, 21)
+print(dt.strftime("%Y-%m-%d %H:%M"))
+```
+
+###
+
+Python's standard `datetime` module provides `date`, `time`, and `datetime` types, and `datetime`, which holds both, is the one used most. Formatting codes such as `%Y` for a four-digit year turn a `datetime` into text, and the same codes parse text back into a `datetime`.
+
+### Exercise 4
+
+Change the code to parse the text `"20091031"` as a date, and to round the 2011 date and time down to the start of its hour. Print both. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-4
+#| echo: false
+learnr2::question(
+  "Change the code to parse the text \"20091031\" as a date, and to round the 2011 date and time down to the start of its hour. Print both. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-4-answer
+#| echo: true
+dt = datetime(2011, 10, 29, 20, 30, 21)
+print(datetime.strptime("20091031", "%Y%m%d"))
+print(dt.replace(minute=0, second=0))
+print(dt)
+```
+
+###
+
+Setting the minutes and seconds to zero is a common step before grouping times by the hour. A `datetime` is immutable, so this makes a new object and `dt` still reads 20:30:21.
+
+### Exercise 5
+
+Change the code to find the time from 29 October 2011 at 20:30:21 to 15 November 2011 at 22:30, and then add that gap back to the first date. Print both results. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-5
+#| echo: false
+learnr2::question(
+  "Change the code to find the time from 29 October 2011 at 20:30:21 to 15 November 2011 at 22:30, and then add that gap back to the first date. Print both results. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-5-answer
+#| echo: true
+dt = datetime(2011, 10, 29, 20, 30, 21)
+dt2 = datetime(2011, 11, 15, 22, 30)
+delta = dt2 - dt
+print(repr(delta))
+print(dt + delta)
+```
+
+###
+
+Subtracting one `datetime` from another gives a `timedelta`, here 17 days and 7,179 seconds. Adding the `timedelta` back to the first date lands exactly on the second.
+
+### Exercise 6
+
+Change the code to add up the numbers in the list 1, 2, `None`, 4, `None`, 5 with a loop, skipping the missing values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-6
+#| echo: false
+learnr2::question(
+  "Change the code to add up the numbers in the list 1, 2, None, 4, None, 5 with a loop, skipping the missing values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-6-answer
+#| echo: true
+sequence = [1, 2, None, 4, None, 5]
+total = 0
+for value in sequence:
+    if value is None:
+        continue
+    total += value
+print(total)
+```
+
+###
+
+A `for` loop runs its block once for each item in a collection, and `continue` jumps straight to the next item. The two `None` values are skipped, so the total is 12.
+
+### Exercise 7
+
+Change the code to add up the list 1, 2, 0, 4, 6, 5, 2, 1, stopping as soon as the loop reaches the first 5. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-7
+#| echo: false
+learnr2::question(
+  "Change the code to add up the list 1, 2, 0, 4, 6, 5, 2, 1, stopping as soon as the loop reaches the first 5. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-7-answer
+#| echo: true
+sequence = [1, 2, 0, 4, 6, 5, 2, 1]
+total_until_5 = 0
+for value in sequence:
+    if value == 5:
+        break
+    total_until_5 += value
+print(total_until_5)
+```
+
+###
+
+`break` ends a loop at once, so only 1, 2, 0, 4, and 6 are added, for a total of 13. In nested loops, `break` ends only the innermost one, and the outer loop carries on.
+
+### Exercise 8
+
+Change the code to start a number at 256 and, until a running total passes 500, add the number to the total and halve it, dropping any remainder. Show the number added and the total at each step, as a table. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-8
+#| echo: false
+learnr2::question(
+  "Change the code to start a number at 256 and, until a running total passes 500, add the number to the total and halve it, dropping any remainder. Show the number added and the total at each step, as a table. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-8-answer
+#| echo: true
+x = 256
+total = 0
+steps = []
+while x > 0:
+    if total > 500:
+        break
+    total += x
+    steps.append({"added": x, "total": total})
+    x = x // 2
+pd.DataFrame(steps)
+```
+
+###
+
+A `while` loop repeats its block until its condition turns false or a `break` ends it. Here the total passes 500 after six steps, at 504, so the loop stops with `x` still above zero.
+
+### Exercise 9
+
+Change the code to add up every whole number from 0 to 99,999 that is a multiple of 3 or of 5. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-9
+#| echo: false
+learnr2::question(
+  "Change the code to add up every whole number from 0 to 99,999 that is a multiple of 3 or of 5. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-9-answer
+#| echo: true
+total = 0
+for i in range(100_000):
+    if i % 3 == 0 or i % 5 == 0:
+        total += i
+print(total)
+```
+
+###
+
+`range(100_000)` produces the integers from 0 up to, but not including, 100,000, and `%` gives the remainder after division. The total is 2,333,316,668, and the loop never stores more than one of those numbers at a time.
+
+### Exercise 10
+
+Change the code to make a table comparing the memory used by a range and by a list of the same integers, for lengths of 10, 100, 1,000, 10,000, 100,000, and 1,000,000. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: booleans-dates-and-control-flow-10
+#| echo: false
+learnr2::question(
+  "Change the code to make a table comparing the memory used by a range and by a list of the same integers, for lengths of 10, 100, 1,000, 10,000, 100,000, and 1,000,000. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-10-answer
+#| echo: true
+lengths = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+pd.DataFrame({
+    "length": lengths,
+    "range_bytes": [sys.getsizeof(range(n)) for n in lengths],
+    "list_bytes": [sys.getsizeof(list(range(n))) for n in lengths]
+})
+```
+
+###
+
+A range takes 48 bytes whatever its length, because it stores only where to start, where to stop, and the step. A list grows by 8 bytes per element, and even that undercounts, since it measures only the list's pointers and not the integer objects they point to.
+
+### Exercise 11
+
+Change the code to plot those memory sizes against length, with one line for the range and one for the list, using log scales on both axes. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: booleans-dates-and-control-flow-11
+#| echo: false
+learnr2::question(
+  "Change the code to plot those memory sizes against length, with one line for the range and one for the list, using log scales on both axes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-11-answer
+#| echo: true
+#| fig-alt: "Log-log line plot of memory in bytes against length, from 10 to 1,000,000 integers. The list line rises steadily while the range line stays flat."
+lengths = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+memory = pd.DataFrame({
+    "length": lengths,
+    "range_bytes": [sys.getsizeof(range(n)) for n in lengths],
+    "list_bytes": [sys.getsizeof(list(range(n))) for n in lengths]
+})
+
+fig, ax = plt.subplots()
+ax.plot(memory["length"], memory["range_bytes"], marker="o", label="range")
+ax.plot(memory["length"], memory["list_bytes"], marker="o", label="list")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.legend()
+plt.show()
+```
+
+###
+
+On log scales, the list's straight line means its memory grows in proportion to its length, ten times the elements for ten times the bytes. The flat range line never moves from 48 bytes.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: booleans-dates-and-control-flow-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: booleans-dates-and-control-flow-12-answer
+#| echo: true
+#| fig-alt: "Log-log line plot of memory in bytes against the number of integers, from 10 to 1,000,000. A list of a million integers needs about 8 million bytes for its pointers alone, while a range needs 48 bytes at every length."
+lengths = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+memory = pd.DataFrame({
+    "length": lengths,
+    "range_bytes": [sys.getsizeof(range(n)) for n in lengths],
+    "list_bytes": [sys.getsizeof(list(range(n))) for n in lengths]
+})
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(memory["length"], memory["list_bytes"], marker="o", label="List of the integers")
+ax.plot(memory["length"], memory["range_bytes"], marker="o", label="Range of the integers")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.xaxis.set_major_formatter("{x:,.0f}")
+ax.yaxis.set_major_formatter("{x:,.0f}")
+fig.suptitle("Memory Used by a List and a Range of Integers", fontweight="bold")
+ax.set_title("A list of a million integers needs 8 million bytes for its pointers alone, a range only 48", fontsize=9.5)
+ax.set_xlabel("Number of integers (log scale)")
+ax.set_ylabel("Memory (bytes, log scale)")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, f"Source: sys.getsizeof() in Python {sys.version.split()[0]}, following the range example in chapter 2", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The gap at a million integers is a factor of more than 160,000. A loop over a range therefore costs almost no memory however far it counts, which is why the chapter's sum to 99,999 needed no list at all.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: booleans-dates-and-control-flow-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows the memory used by a list and by a range of the same integers, for lengths from 10 to 1,000,000, on log scales. The list's memory grows in step with its length, to about 8 million bytes for a million integers, while the range stays at 48 bytes.
+
+###
+
+The same idea, producing values one at a time instead of storing them all, returns in the next chapter as generators. Large datasets make memory a real limit, so it pays to know which objects hold all their data and which only describe it.
+
+## Summary
+
+This tutorial covered [Chapter 2: Python Language Basics, IPython, and Jupyter Notebooks](https://wesmckinney.com/book/python-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You worked through how Python handles names, objects, numbers, strings, dates, and loops, using **pandas** and **Matplotlib** to tabulate and plot the results of the chapter's own examples.
+
+For more, the chapter recommends the official [Python tutorial](https://docs.python.org/3/tutorial/), and the [Unicode HOWTO](https://docs.python.org/3/howto/unicode.html) explains encodings in depth.
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `python-basics` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your python-basics repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/python-basics/blob/main/work.qmd
+```
+
+###
+
+Your repo also holds `hello_world.py`, a script that runs on its own with the `python` command. A notebook or a Quarto document suits exploring data, while a script suits code you run the same way again and again.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/python-basics/work.html
+```
+
+###
+
+Your page shows two findings from the chapter's examples, how the same text costs different numbers of bytes in different encodings, and how a range stays tiny while a list grows. Both are facts about how Python stores data, which matter more as datasets grow.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "python-basics")
+```

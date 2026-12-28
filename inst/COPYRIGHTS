@@ -1,0 +1,28 @@
+mckinney.pydata itself is released under the MIT license; see the LICENSE
+file. Copyright (c) 2026 mckinney.pydata authors.
+
+The tutorials accompany a third-party book and use data distributed with it.
+
+----------------------------------------------------------------------------
+Python for Data Analysis, 3rd edition
+  Wes McKinney (O'Reilly, 2022)
+  https://wesmckinney.com/book/
+  https://github.com/wesm/pydata-book (3rd-edition branch)
+  Text license: all rights reserved ("Copyright 2023, Wes McKinney. All
+  Rights Reserved." on the book's website, which says its content may not be
+  copied or reproduced). The tutorials copy none of the book's text or
+  figures. They restate its points in their own words and link each chapter.
+  Code and data license: MIT ("Copyright (c) 2022 Wes McKinney", COPYING in
+  the repository), covering the code examples and the datasets in the
+  repository's examples/ and datasets/ folders.
+
+  Covered material:
+
+  Datasets in inst/tutorials/*/data/
+    Copies of files from the book's repository, each documented, with its
+    source path and any conversion, in its tutorial's data/README.txt.
+    Currently: inst/tutorials/preliminaries/data/tips.csv and
+    inst/tutorials/preliminaries/data/macrodata.csv, unchanged.
+
+  Code in the tutorials' answer chunks
+    Some answer code follows the book's MIT-licensed code examples.

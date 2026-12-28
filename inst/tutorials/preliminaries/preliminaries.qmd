@@ -26,7 +26,6 @@ import numpy as np
 import pandas as pd
 import matplotlib
 import matplotlib.pyplot as plt
-from matplotlib.ticker import PercentFormatter, StrMethodFormatter
 ```
 
 ## Student Information
@@ -448,8 +447,8 @@ fig.suptitle("Tip by Total Bill at One Restaurant", fontweight="bold")
 ax.set_title(f"Each extra dollar on the bill adds about {slope * 100:.1f} cents to the tip", fontsize=10)
 ax.set_xlabel("Total bill")
 ax.set_ylabel("Tip")
-ax.xaxis.set_major_formatter(StrMethodFormatter("${x:,.0f}"))
-ax.yaxis.set_major_formatter(StrMethodFormatter("${x:,.0f}"))
+ax.xaxis.set_major_formatter("${x:,.0f}")
+ax.yaxis.set_major_formatter("${x:,.0f}")
 ax.spines[["top", "right"]].set_visible(False)
 ax.grid(True, alpha=0.3)
 fig.text(0.01, 0.01, "Source: tips.csv from Python for Data Analysis, 3rd edition (244 bills)", fontsize=8)
@@ -877,7 +876,7 @@ fig.suptitle("US Unemployment and Inflation, 1959 to 2009", fontweight="bold")
 ax.set_title("Inflation peaked at 14.6% in late 1979, and unemployment at 10.7% in late 1982", fontsize=10)
 ax.set_xlabel("Year")
 ax.set_ylabel("Rate")
-ax.yaxis.set_major_formatter(PercentFormatter(decimals=0))
+ax.yaxis.set_major_formatter("{x:.0f}%")
 ax.legend(frameon=False, loc="upper left")
 ax.spines[["top", "right"]].set_visible(False)
 ax.grid(True, alpha=0.3)
