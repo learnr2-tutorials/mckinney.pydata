@@ -37,5 +37,5 @@ SystemRequirements: Quarto command line tool
     (https://github.com/quarto-dev/quarto-cli); Python (>= 3.12) with numpy
     (>= 2.5), pandas (>= 3.1), matplotlib (>= 3.11), and jupyter. Later
     tutorials add seaborn, scipy, statsmodels, patsy, scikit-learn,
-    pyarrow, lxml, beautifulsoup4, html5lib, openpyxl, and numba.
+    pyarrow, lxml, beautifulsoup4, html5lib, and openpyxl.
 Config/roxygen2/version: 8.1.2

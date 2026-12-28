@@ -20,9 +20,81 @@ Python for Data Analysis, 3rd edition
 
   Datasets in inst/tutorials/*/data/
     Copies of files from the book's repository, each documented, with its
-    source path and any conversion, in its tutorial's data/README.txt.
-    Currently: inst/tutorials/preliminaries/data/tips.csv and
-    inst/tutorials/preliminaries/data/macrodata.csv, unchanged.
+    source path and any conversion, in its tutorial's data/README.txt. Every
+    tutorial ships its own copy of each file it uses. All are from the
+    repository's examples/ or datasets/ folders (MIT license) unless the
+    entry says that the data themselves come from another body.
+
+    preliminaries
+      tips.csv, macrodata.csv: examples/, unchanged. tips.csv: restaurant tips
+      from Bryant and Smith (1995), Practical Data Analysis: Case Studies in
+      Business Statistics (Irwin), as redistributed in the book's repository.
+      macrodata.csv: US macroeconomic series from the Federal Reserve Bank of
+      St. Louis and the Bureau of Labor Statistics (public domain, as listed
+      by statsmodels.datasets.macrodata).
+    python-basics, numpy-basics, advanced-numpy, ipython-system: no data files.
+    builtin-data-structures
+      segismundo.txt: examples/, unchanged. Verse from Pedro Calderon de la
+      Barca's La vida es sueno (17th-century text, in the public domain).
+    pandas-basics
+      yahoo_price.csv, yahoo_volume.csv: converted to CSV from the book's
+      examples/yahoo_price.pkl and yahoo_volume.pkl, with every row and column
+      kept. Prices and volumes originally from Yahoo! Finance.
+    data-loading
+      ex4.csv, ex5.csv, ex6.csv, ex1.xlsx: examples/, unchanged (made-up
+      practice files).
+      fdic_failed_bank_list.html: examples/, unchanged. US Federal Deposit
+      Insurance Corporation failed-bank list (US government record, public
+      domain).
+      Performance_MNR.xml: datasets/mta_perf/, unchanged. Metro-North Railroad
+      performance indicators from the New York Metropolitan Transportation
+      Authority.
+      pandas_issues.json: one saved reply from GitHub's REST API listing 30
+      issues and pull requests of the pandas repository, made by the package
+      author on 28 December 2026. Issue text was written by the pandas
+      contributors; the pandas project is BSD 3-clause licensed.
+    data-cleaning
+      fdic_failed_bank_list.html: as in data-loading.
+    data-wrangling
+      macrodata.csv: as in preliminaries.
+    plotting-and-visualization
+      spx.csv: examples/, unchanged. S&P 500 daily closes, obtained from
+      Yahoo! Finance according to the book.
+      tips.csv, macrodata.csv: as in preliminaries.
+    data-aggregation
+      tips.csv: as in preliminaries.
+      stock_px.csv: examples/, unchanged. Daily closes of AAPL, MSFT, XOM, and
+      the S&P 500, obtained from Yahoo! Finance according to the book.
+    time-series
+      macrodata.csv: as in preliminaries. stock_px.csv: as in data-aggregation.
+    modeling-libraries
+      train.csv, test.csv: datasets/titanic/, unchanged. The data of Kaggle's
+      introductory competition "Titanic - Machine Learning from Disaster"
+      (https://www.kaggle.com/competitions/titanic), redistributed in the
+      book's repository. Kaggle's own license for these files is not stated in
+      the repository.
+    bitly-data
+      example.txt: datasets/bitly_usagov/, unchanged. 3,560 records of the
+      1.USA.gov click feed published by Bitly and USA.gov, 16 March 2012.
+      The repository does not state a separate license for the feed.
+    baby-names
+      babynames.tar.xz: the 131 yearly files yob1880.txt to yob2010.txt and
+      NationalReadMe.pdf from datasets/babynames/, packed unchanged into an
+      xz-compressed tar archive. The counts are from the US Social Security
+      Administration (US government data).
+    usda-food
+      database.json.gz: datasets/usda_food/database.json, gzip-compressed with
+      every record kept. The nutrient values are from the US Department of
+      Agriculture's food nutrient database (US government data), converted to
+      JSON by Ashley Williams according to the book.
+    fec-donations
+      fec.csv.xz: datasets/fec/P00000001-ALL.csv with all 1,001,731 rows and
+      5 of its 16 columns, xz-compressed. The records are public data of the
+      US Federal Election Commission for the 2012 presidential campaigns.
+
+    The MovieLens 1M dataset (GroupLens Research, University of Minnesota) is
+    not covered here and is not part of this package's tutorials. GroupLens
+    does not allow redistribution without its permission.
 
   Code in the tutorials' answer chunks
     Some answer code follows the book's MIT-licensed code examples.
