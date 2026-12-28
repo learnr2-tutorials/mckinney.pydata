@@ -1,0 +1,1221 @@
+---
+title: "Built-In Data Structures, Functions, and Files"
+subtitle: "Tuples, lists, dictionaries, and sets, functions and generators, and a Spanish poem read as characters and as bytes."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import sys
+import re
+import itertools
+import timeit
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 3: Built-In Data Structures, Functions, and Files](https://wesmckinney.com/book/python-builtin.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will work through Python's tuples, lists, dictionaries, and sets, write functions and generators, and read a text file as characters and as bytes, using **[pandas](https://pandas.pydata.org/docs/)** and **[Matplotlib](https://matplotlib.org/stable/)** to tabulate and plot the results. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `builtin-data-structures`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Built-In Data Structures, Functions, and Files"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named builtin-data-structures. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Built-In Data Structures, Functions, and Files\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+This chapter covers the parts of the Python language that the rest of the book uses on nearly every page. **[NumPy](https://numpy.org/doc/stable/)** and **pandas** add fast tools for large datasets, but they are built to work alongside Python's own lists, dictionaries, and functions.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `re`, `itertools`, and `timeit`, and imports `pandas as pd` and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports re, itertools, and timeit, and imports pandas as pd and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import re
+import itertools
+import timeit
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+`re` matches patterns in text, `itertools` holds tools for working through sequences, and `timeit` measures how long a small piece of code takes. All three ship with Python as part of its standard library, so nothing needs installing.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `builtin-data-structures` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the builtin-data-structures repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+builtin-data-structures $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+The book keeps its example files in a public GitHub repository, [wesm/pydata-book](https://github.com/wesm/pydata-book), and this collection ships a copy of each file a tutorial needs. This tutorial's one file is a short poem, which you will read later as text and as raw bytes.
+
+## Data structures and sequences
+
+Python's workhorse containers are tuples, lists, dictionaries, and sets. This section works the chapter's small examples of each and ends by timing how long a list and a set take to find a value.
+
+### Exercise 1
+
+Add a chunk to `work.qmd` that makes a tuple holding `"foo"`, the list `[1, 2]`, and `True`. Try to replace its last element, printing the error message, and then add 3 to the list inside it and print the tuple. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to work.qmd that makes a tuple holding \"foo\", the list [1, 2], and True. Try to replace its last element, printing the error message, and then add 3 to the list inside it and print the tuple. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-1-answer
+#| echo: true
+tup = tuple(["foo", [1, 2], True])
+try:
+    tup[2] = False
+except TypeError as error:
+    print(error)
+
+tup[1].append(3)
+print(tup)
+```
+
+###
+
+A *tuple* is a sequence of fixed length whose slots cannot be filled with new objects once it exists. The list in its middle slot is still mutable, so it grew to `[1, 2, 3]` while the tuple went on holding the same three objects.
+
+### Exercise 2
+
+Change the code to unpack the tuple 1, 2, 3, 4, 5 into `a`, `b`, and a list of the rest, then swap `a` and `b` and print all three. Also count how many times 2 appears in the tuple 1, 2, 2, 2, 3, 4, 2. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-2
+#| echo: false
+learnr2::question(
+  "Change the code to unpack the tuple 1, 2, 3, 4, 5 into a, b, and a list of the rest, then swap a and b and print all three. Also count how many times 2 appears in the tuple 1, 2, 2, 2, 3, 4, 2. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-2-answer
+#| echo: true
+values = 1, 2, 3, 4, 5
+a, b, *rest = values
+b, a = a, b
+print(a, b, rest)
+print((1, 2, 2, 2, 3, 4, 2).count(2))
+```
+
+###
+
+Assigning a tuple to several names at once *unpacks* it, and a name with a star in front collects whatever is left over as a list. The swap needs no temporary variable, because Python builds the tuple on the right before it changes either name.
+
+### Exercise 3
+
+Change the code to make a list from the tuple `("foo", "bar", "baz")`. Replace its second element with `"peekaboo"`, add `"dwarf"` at the end and `"red"` at position 1, and print it. Then remove and print the element at position 2, and print the list again. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-3
+#| echo: false
+learnr2::question(
+  "Change the code to make a list from the tuple (\"foo\", \"bar\", \"baz\"). Replace its second element with \"peekaboo\", add \"dwarf\" at the end and \"red\" at position 1, and print it. Then remove and print the element at position 2, and print the list again. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-3-answer
+#| echo: true
+b_list = list(("foo", "bar", "baz"))
+b_list[1] = "peekaboo"
+b_list.append("dwarf")
+b_list.insert(1, "red")
+print(b_list)
+print(b_list.pop(2))
+print(b_list)
+```
+
+###
+
+A *list*, unlike a tuple, can change its length and its contents in place. Adding at the end is cheap, but inserting near the front forces Python to shift every later element along by one, so long lists are best grown from the back.
+
+### Exercise 4
+
+Change the code to sort the list `["saw", "small", "He", "foxes", "six"]` by the length of each word. Then show four slices of `[7, 2, 3, 7, 5, 6, 0, 1]`: positions 1 through 4, the last four, every other element, and the whole list reversed. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-4
+#| echo: false
+learnr2::question(
+  "Change the code to sort the list [\"saw\", \"small\", \"He\", \"foxes\", \"six\"] by the length of each word. Then show four slices of [7, 2, 3, 7, 5, 6, 0, 1]: positions 1 through 4, the last four, every other element, and the whole list reversed. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-4-answer
+#| echo: true
+b = ["saw", "small", "He", "foxes", "six"]
+b.sort(key=len)
+print(b)
+
+seq = [7, 2, 3, 7, 5, 6, 0, 1]
+print(seq[1:5])
+print(seq[-4:])
+print(seq[::2])
+print(seq[::-1])
+```
+
+###
+
+A slice keeps the element at its start position but stops just before its stop position, so `seq[1:5]` holds four elements, 5 minus 1. Sorting by length left "saw" ahead of "six", because Python's sort keeps items that tie in their original order.
+
+### Exercise 5
+
+Change the code to group the words `["apple", "bat", "bar", "atom", "book"]` into a dictionary whose keys are first letters and whose values are lists of the words that start with each letter. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-5
+#| echo: false
+learnr2::question(
+  "Change the code to group the words [\"apple\", \"bat\", \"bar\", \"atom\", \"book\"] into a dictionary whose keys are first letters and whose values are lists of the words that start with each letter. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-5-answer
+#| echo: true
+words = ["apple", "bat", "bar", "atom", "book"]
+by_letter = {}
+for word in words:
+    by_letter.setdefault(word[0], []).append(word)
+by_letter
+```
+
+###
+
+A *dictionary* stores pairs of keys and values, so you reach each value through its key rather than through a position. Here the key "a" leads to a list of two words and "b" to a list of three, in the order the keys were first added.
+
+### Exercise 6
+
+In your own words, what is a dictionary?
+
+```{r}
+#| label: data-structures-and-sequences-6
+#| echo: false
+learnr2::question(
+  "In your own words, what is a dictionary?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A dictionary stores values under keys, as pairs. You look up, add, change, or remove a value by giving its key, instead of giving a position as you would with a list.
+
+###
+
+The standard library's `collections` module offers `defaultdict`, a dictionary that creates a starting value, such as an empty list, the first time a new key is used. It shortens grouping code like yours to a single line inside the loop.
+
+### Exercise 7
+
+Change the code to show the hash of the tuple `(1, 2, (2, 3))`. Then try the same for `(1, 2, [2, 3])`, and print the error message. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the hash of the tuple (1, 2, (2, 3)). Then try the same for (1, 2, [2, 3]), and print the error message. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-7-answer
+#| echo: true
+print(hash((1, 2, (2, 3))))
+try:
+    hash((1, 2, [2, 3]))
+except TypeError as error:
+    print(error)
+```
+
+###
+
+Dictionary keys and set elements must be *hashable*: Python must be able to compute a fixed number from them, which in practice means immutable objects such as numbers, strings, and tuples of those. The second tuple fails because the list inside it could change after its hash was computed.
+
+### Exercise 8
+
+Change the code to make one set of the numbers 1 to 5 and another of 3 to 8. Show their union, their intersection, the numbers only in the first, and the numbers in exactly one of the two. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-8
+#| echo: false
+learnr2::question(
+  "Change the code to make one set of the numbers 1 to 5 and another of 3 to 8. Show their union, their intersection, the numbers only in the first, and the numbers in exactly one of the two. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-8-answer
+#| echo: true
+a = {1, 2, 3, 4, 5}
+b = {3, 4, 5, 6, 7, 8}
+print(a | b)
+print(a & b)
+print(a - b)
+print(a ^ b)
+```
+
+###
+
+A *set* holds each distinct value once, in no particular order, so making one from a list with repeats keeps a single copy of each. Like dictionary keys, set elements are stored by their hash, which lets Python find one without looking at the others.
+
+### Exercise 9
+
+Change the code to take the list `["a", "as", "bat", "car", "dove", "python"]` and make three things, one line each: the words longer than two letters in capitals, the set of word lengths, and a dictionary from each word to its position. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-9
+#| echo: false
+learnr2::question(
+  "Change the code to take the list [\"a\", \"as\", \"bat\", \"car\", \"dove\", \"python\"] and make three things, one line each: the words longer than two letters in capitals, the set of word lengths, and a dictionary from each word to its position. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-9-answer
+#| echo: true
+strings = ["a", "as", "bat", "car", "dove", "python"]
+print([x.upper() for x in strings if len(x) > 2])
+print({len(x) for x in strings})
+print({x: i for i, x in enumerate(strings)})
+```
+
+###
+
+A *comprehension* builds a list, set, or dictionary from another collection in one expression, with an optional condition that filters the elements. The set of lengths has five values for six words, because "bat" and "car" share a length of three.
+
+### Exercise 10
+
+Change the code to time one check of whether -1 is in a list, and in a set, of the first n integers, for n of 10, 100, 1,000, 10,000, 100,000, and 1,000,000. Show the times in microseconds as a table. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-10
+#| echo: false
+learnr2::question(
+  "Change the code to time one check of whether -1 is in a list, and in a set, of the first n integers, for n of 10, 100, 1,000, 10,000, 100,000, and 1,000,000. Show the times in microseconds as a table. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-10-answer
+#| echo: true
+sizes = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+rows = []
+for n in sizes:
+    as_list = list(range(n))
+    as_set = set(as_list)
+    rows.append({
+        "size": n,
+        "list_us": timeit.timeit(lambda: -1 in as_list, number=20) / 20 * 1e6,
+        "set_us": timeit.timeit(lambda: -1 in as_set, number=20) / 20 * 1e6
+    })
+pd.DataFrame(rows).round(3)
+```
+
+###
+
+Times depend on the computer, so yours will differ, but from 1,000 elements on, the list's time grows about tenfold with each tenfold growth in size. The set's time barely moves, because a set finds a value through its hash instead of comparing it with every element in turn.
+
+### Exercise 11
+
+Change the code to plot those times against the number of elements, with one line for the list and one for the set, using log scales on both axes. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: data-structures-and-sequences-11
+#| echo: false
+learnr2::question(
+  "Change the code to plot those times against the number of elements, with one line for the list and one for the set, using log scales on both axes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-11-answer
+#| echo: true
+#| fig-alt: "Log-log line plot of the time for one membership check against the number of elements, from 10 to 1,000,000. The list line climbs steadily while the set line stays flat."
+sizes = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+rows = []
+for n in sizes:
+    as_list = list(range(n))
+    as_set = set(as_list)
+    rows.append({
+        "size": n,
+        "list_us": timeit.timeit(lambda: -1 in as_list, number=20) / 20 * 1e6,
+        "set_us": timeit.timeit(lambda: -1 in as_set, number=20) / 20 * 1e6
+    })
+timing = pd.DataFrame(rows)
+
+fig, ax = plt.subplots()
+ax.plot(timing["size"], timing["list_us"], marker="o", label="list_us")
+ax.plot(timing["size"], timing["set_us"], marker="o", label="set_us")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.legend()
+plt.show()
+```
+
+###
+
+On log scales, the list's line climbs steadily while the set's stays flat across five powers of ten. At a million elements the gap is more than a factor of ten thousand.
+
+### Exercise 12
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: data-structures-and-sequences-12
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels with units, a legend, a caption, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: data-structures-and-sequences-12-answer
+#| echo: true
+#| fig-alt: "Log-log line plot of the time for one check of whether a value is in a list or a set, for 10 to 1,000,000 elements. The list's time grows in step with its length, while the set's stays flat."
+sizes = [10, 100, 1_000, 10_000, 100_000, 1_000_000]
+rows = []
+for n in sizes:
+    as_list = list(range(n))
+    as_set = set(as_list)
+    rows.append({
+        "size": n,
+        "list_us": timeit.timeit(lambda: -1 in as_list, number=20) / 20 * 1e6,
+        "set_us": timeit.timeit(lambda: -1 in as_set, number=20) / 20 * 1e6
+    })
+timing = pd.DataFrame(rows)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(timing["size"], timing["list_us"], marker="o", label="List")
+ax.plot(timing["size"], timing["set_us"], marker="o", label="Set")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.xaxis.set_major_formatter("{x:,.0f}")
+ax.yaxis.set_major_formatter("{x:,g}")
+fig.suptitle("Time to Check Whether a Value Is in a List or a Set", fontweight="bold")
+ax.set_title("A list's check slows in step with its length, while a set's stays flat", fontsize=10)
+ax.set_xlabel("Number of elements (log scale)")
+ax.set_ylabel("Time per check (microseconds, log scale)")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, f"Source: timeit in Python {sys.version.split()[0]}, checking for -1 among the integers 0 to n - 1", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Checking whether a list holds a value is a *linear scan*, whose cost grows with the list's length, while a lookup in a set or dictionary takes about the same time at any size. When code checks many values against a large collection, turning that collection into a set first is one of the cheapest speedups in Python.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: data-structures-and-sequences-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows how long one check of whether a value is in a list or a set takes, for collections of 10 to 1,000,000 integers, on log scales. The list's time grows in step with its length, while the set's stays flat, so at a million elements the list takes thousands of times longer.
+
+###
+
+The same cost hides in joining lists with a plus sign, which builds a brand-new list and copies every element into it. To grow a long list piece by piece, the chapter recommends adding each piece to the existing list in place instead.
+
+### Exercise 14
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add list and set timing
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: data-structures-and-sequences-14
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add list and set timing\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+builtin-data-structures $ git log --oneline -3
+5c1e8a2 Add list and set timing
+9b04d7f Initial setup with work.qmd and .gitignore
+```
+
+###
+
+Python lists, tuples, dictionaries, and sets hold any mix of objects, which makes them flexible but slow for heavy arithmetic. **NumPy** arrays give up that flexibility, holding one type of number, in return for speed on large datasets.
+
+## Functions and files
+
+Functions are Python's main tool for organizing and reusing code, and files are where data starts. This section cleans the chapter's messy state names with functions, meets generators and exceptions, and then reads a short Spanish poem as characters and as bytes.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. Write a function that cleans a list of strings by trimming spaces from each end, removing `!`, `#`, and `?`, and putting each word in title case. Apply it to this list, and print the result. Render.
+
+```python
+states = ["   Alabama ", "Georgia!", "Georgia", "georgia", "FlOrIda",
+          "south   carolina##", "West virginia?"]
+```
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. Write a function that cleans a list of strings by trimming spaces from each end, removing !, #, and ?, and putting each word in title case. Apply it to this list, and print the result. Render. states = [\" Alabama \", \"Georgia!\", \"Georgia\", \"georgia\", \"FlOrIda\", \"south carolina##\", \"West virginia?\"] In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-1-answer
+#| echo: true
+states = ["   Alabama ", "Georgia!", "Georgia", "georgia", "FlOrIda",
+          "south   carolina##", "West virginia?"]
+
+def clean_strings(strings):
+    result = []
+    for value in strings:
+        value = value.strip()
+        value = re.sub("[!#?]", "", value)
+        value = value.title()
+        result.append(value)
+    return result
+
+clean_strings(states)
+```
+
+###
+
+A function puts a group of steps under one name, so the same cleaning runs on any list you hand it. Look closely at "South   Carolina", which kept the three spaces in its middle, because trimming removes spaces only at the ends of a string.
+
+### Exercise 2
+
+Change the code so the function takes a list of cleaning steps as a second argument and applies each in turn. Add a step that shrinks any run of spaces to one, and print the cleaned states and the distinct names among them. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-2
+#| echo: false
+learnr2::question(
+  "Change the code so the function takes a list of cleaning steps as a second argument and applies each in turn. Add a step that shrinks any run of spaces to one, and print the cleaned states and the distinct names among them. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-2-answer
+#| echo: true
+states = ["   Alabama ", "Georgia!", "Georgia", "georgia", "FlOrIda",
+          "south   carolina##", "West virginia?"]
+
+def remove_punctuation(value):
+    return re.sub("[!#?]", "", value)
+
+def collapse_spaces(value):
+    return re.sub(" +", " ", value)
+
+def clean_strings(strings, ops):
+    result = []
+    for value in strings:
+        for func in ops:
+            value = func(value)
+        result.append(value)
+    return result
+
+cleaned = clean_strings(states, [str.strip, remove_punctuation, collapse_spaces, str.title])
+print(cleaned)
+print(sorted(set(cleaned)))
+```
+
+###
+
+Python functions are objects, so they can sit in a list and be passed to another function like any other value. The seven messy entries come down to five distinct states once every step has run.
+
+### Exercise 3
+
+Change the code to sort the words `["foo", "card", "bar", "aaaa", "abab"]` by how many different letters each contains, writing the sorting rule as a short function inline. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-3
+#| echo: false
+learnr2::question(
+  "Change the code to sort the words [\"foo\", \"card\", \"bar\", \"aaaa\", \"abab\"] by how many different letters each contains, writing the sorting rule as a short function inline. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-3-answer
+#| echo: true
+strings = ["foo", "card", "bar", "aaaa", "abab"]
+sorted(strings, key=lambda x: len(set(x)))
+```
+
+###
+
+A *lambda* is a function of a single expression, written in place without a name, which suits short jobs such as a sorting rule. "foo" and "abab" both have two different letters, so they kept their original order, after "aaaa" with its one.
+
+### Exercise 4
+
+Change the code to write a generator that prints a message when it starts and then yields the squares of 1 to 10. Create it and print it, then turn it into a list twice, printing each list. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-4
+#| echo: false
+learnr2::question(
+  "Change the code to write a generator that prints a message when it starts and then yields the squares of 1 to 10. Create it and print it, then turn it into a list twice, printing each list. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-4-answer
+#| echo: true
+def squares(n=10):
+    print(f"Generating squares from 1 to {n ** 2}")
+    for i in range(1, n + 1):
+        yield i ** 2
+
+gen = squares()
+print(gen)
+print(list(gen))
+print(list(gen))
+```
+
+###
+
+A *generator* hands out its values one at a time, only when asked, so creating it ran none of its code and printed no message. Once it has handed out its last value it is used up, which is why the second list came back empty.
+
+### Exercise 5
+
+Change the code to group the names `["Alan", "Adam", "Wes", "Will", "Albert", "Steven"]` by first letter with the grouping tool in `itertools`, printing each letter and its names. Then do the same after sorting the names. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-5
+#| echo: false
+learnr2::question(
+  "Change the code to group the names [\"Alan\", \"Adam\", \"Wes\", \"Will\", \"Albert\", \"Steven\"] by first letter with the grouping tool in itertools, printing each letter and its names. Then do the same after sorting the names. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-5-answer
+#| echo: true
+names = ["Alan", "Adam", "Wes", "Will", "Albert", "Steven"]
+for letter, group in itertools.groupby(names, lambda x: x[0]):
+    print(letter, list(group))
+
+print()
+for letter, group in itertools.groupby(sorted(names), lambda x: x[0]):
+    print(letter, list(group))
+```
+
+###
+
+The grouping tool in `itertools` groups only neighbors, so "Albert" sat in an A group of his own until the names were sorted. The same module has generators for chaining sequences together and for listing combinations, permutations, and every pairing of two sequences.
+
+### Exercise 6
+
+Change the code to write a function that converts its input to a float but returns the input unchanged when the conversion fails with a value error or a type error. Apply it to `"1.2345"`, `"something"`, and the tuple `(1, 2)`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-6
+#| echo: false
+learnr2::question(
+  "Change the code to write a function that converts its input to a float but returns the input unchanged when the conversion fails with a value error or a type error. Apply it to \"1.2345\", \"something\", and the tuple (1, 2). Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-6-answer
+#| echo: true
+def attempt_float(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return x
+
+[attempt_float(x) for x in ["1.2345", "something", (1, 2)]]
+```
+
+###
+
+An *exception* is Python's signal that an operation failed, and a `try` block with an `except` clause lets a program catch it and carry on. Naming the exception types you expect matters, because catching every exception would also hide real bugs.
+
+### Exercise 7
+
+Download `segismundo.txt` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/builtin-data-structures/data/segismundo.txt` and save it as `data/segismundo.txt`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: functions-and-files-7
+#| echo: false
+learnr2::question(
+  "Download segismundo.txt from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/builtin-data-structures/data/segismundo.txt and save it as data/segismundo.txt. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+builtin-data-structures $ ls data
+segismundo.txt
+```
+
+###
+
+The file holds ten lines of verse from Segismundo's speech at the end of Act 2 of *La vida es sueño* (*Life Is a Dream*), a 17th-century play by the Spanish writer Pedro Calderón de la Barca. Its letters ñ, á, and ó make it a good test of how text is stored.
+
+### Exercise 8
+
+Change the code to read `data/segismundo.txt` as UTF-8 text into a list of lines with their line endings removed, closing the file automatically when done. Print the list and its length. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-8
+#| echo: false
+learnr2::question(
+  "Change the code to read data/segismundo.txt as UTF-8 text into a list of lines with their line endings removed, closing the file automatically when done. Print the list and its length. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-8-answer
+#| echo: true
+with open("data/segismundo.txt", encoding="utf-8") as f:
+    lines = [x.rstrip() for x in f]
+print(lines)
+print(len(lines))
+```
+
+###
+
+The list has 14 entries, but four are empty strings: the blank lines between the stanzas and one after the last line. A `with` block closes the file the moment the block ends, which matters in programs that open many files.
+
+### Exercise 9
+
+Change the code to read the first 10 characters of the file in text mode, and the first 10 bytes in binary mode. Print each result together with the file's position after the read. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-9
+#| echo: false
+learnr2::question(
+  "Change the code to read the first 10 characters of the file in text mode, and the first 10 bytes in binary mode. Print each result together with the file's position after the read. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-9-answer
+#| echo: true
+with open("data/segismundo.txt", encoding="utf-8") as f:
+    chars = f.read(10)
+    print(chars, f.tell())
+
+with open("data/segismundo.txt", mode="rb") as f:
+    data = f.read(10)
+    print(data, f.tell())
+```
+
+###
+
+Text mode gave back 10 characters but moved 11 bytes into the file, because UTF-8 stores ñ as two bytes, shown as `\xc3\xb1`. Binary mode returns raw bytes, a *bytes* object marked with a leading b, and stops after exactly 10 of them.
+
+### Exercise 10
+
+Change the code to decode those 10 bytes back into text, and then try to decode only the first 4 of them, printing the error message. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-10
+#| echo: false
+learnr2::question(
+  "Change the code to decode those 10 bytes back into text, and then try to decode only the first 4 of them, printing the error message. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-10-answer
+#| echo: true
+with open("data/segismundo.txt", mode="rb") as f:
+    data = f.read(10)
+print(data.decode("utf-8"))
+
+try:
+    data[:4].decode("utf-8")
+except UnicodeDecodeError as error:
+    print(error)
+```
+
+###
+
+The first 4 bytes end halfway through the ñ, so they cannot be turned into text. Jumping to a byte position in a file opened in text mode can land in the same spot and fail the same way, so moving around in a file is safest in binary mode.
+
+### Exercise 11
+
+Change the code to make a table with one row for each line of the poem that is not blank, showing the line, its number of characters, and its number of bytes in UTF-8. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: functions-and-files-11
+#| echo: false
+learnr2::question(
+  "Change the code to make a table with one row for each line of the poem that is not blank, showing the line, its number of characters, and its number of bytes in UTF-8. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-11-answer
+#| echo: true
+with open("data/segismundo.txt", encoding="utf-8") as f:
+    lines = [x.rstrip() for x in f if x.strip()]
+
+pd.DataFrame({
+    "line": lines,
+    "characters": [len(x) for x in lines],
+    "bytes": [len(x.encode("utf-8")) for x in lines]
+})
+```
+
+###
+
+Eight of the ten lines need one more byte than they have characters, and only the two lines with no accented letter come out even. Every extra byte belongs to a ñ, á, or ó.
+
+### Exercise 12
+
+Change the code to read the whole file as one string and plot, character by character, how many more bytes than characters have been read so far. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: functions-and-files-12
+#| echo: false
+learnr2::question(
+  "Change the code to read the whole file as one string and plot, character by character, how many more bytes than characters have been read so far. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the number of extra bytes read against the position in the poem's text. The line rises in single steps from 0 to 8 over 288 characters."
+with open("data/segismundo.txt", encoding="utf-8") as f:
+    text = f.read()
+gap = list(itertools.accumulate(len(ch.encode("utf-8")) - 1 for ch in text))
+
+fig, ax = plt.subplots()
+ax.plot(gap)
+plt.show()
+```
+
+###
+
+The line rises one step at a time, each step at an accented letter, and ends 8 bytes ahead after 288 characters. The running total came from a *generator expression*, a comprehension in parentheses that yields one value at a time, fed to a running-sum generator from `itertools`.
+
+### Exercise 13
+
+Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption naming the source, a light grid, and no top or right spines. Label each step with the letter that causes it. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: functions-and-files-13
+#| echo: false
+learnr2::question(
+  "Finish the plot with a title, a subtitle stating the main finding, axis labels, a caption naming the source, a light grid, and no top or right spines. Label each step with the letter that causes it. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: functions-and-files-13-answer
+#| echo: true
+#| fig-alt: "Step plot of bytes read minus characters read across the 288 characters of the poem, with each step labeled by its letter. Six steps come from ñ and one each from á and ó, so the 288 characters fill 296 bytes."
+with open("data/segismundo.txt", encoding="utf-8") as f:
+    text = f.read()
+gap = list(itertools.accumulate(len(ch.encode("utf-8")) - 1 for ch in text))
+positions = range(1, len(text) + 1)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.step(positions, gap, where="post")
+for position, ch, extra in zip(positions, text, gap):
+    if len(ch.encode("utf-8")) > 1:
+        ax.annotate(ch, (position, extra), xytext=(0, 4), textcoords="offset points", ha="center")
+ax.set_ylim(0, 9)
+fig.suptitle("Extra Bytes Read While Reading segismundo.txt", fontweight="bold")
+ax.set_title(f"Each ñ, á, or ó takes two bytes, so the {len(text)} characters fill {len(text) + gap[-1]} bytes", fontsize=10)
+ax.set_xlabel("Characters read")
+ax.set_ylabel("Bytes read minus characters read")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: segismundo.txt from Python for Data Analysis, 3rd edition (10 lines of verse)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Six of the eight steps come from ñ, in the forms of *soñar*, to dream, that open most of the lines. A program that reports positions in a file has to say whether it counts bytes or characters, because in UTF-8 the two drift apart.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: functions-and-files-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The step plot shows how many more bytes than characters have been read at each point in the poem. The gap rises by one at each ñ, á, or ó and ends 8 bytes ahead, so the 288 characters fill 296 bytes.
+
+###
+
+UTF-8 gives characters different lengths, a *variable-length* encoding: one byte for each plain English letter and two to four bytes for other characters. That keeps English text compact while still covering every alphabet, which helped make UTF-8 the standard encoding of the web.
+
+## Summary
+
+This tutorial covered [Chapter 3: Built-In Data Structures, Functions, and Files](https://wesmckinney.com/book/python-builtin.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You worked through Python's tuples, lists, dictionaries, and sets, wrote functions and generators, and read a text file as characters and as bytes, using **pandas** and **Matplotlib** to tabulate and plot the results.
+
+For more, read the [Data Structures](https://docs.python.org/3/tutorial/datastructures.html) chapter of the official Python tutorial, and its section on [reading and writing files](https://docs.python.org/3/tutorial/inputoutput.html#reading-and-writing-files).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `builtin-data-structures` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your builtin-data-structures repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/builtin-data-structures/blob/main/work.qmd
+```
+
+###
+
+Your `work.qmd` defines several small functions, each doing one job, such as removing punctuation or squeezing spaces. The chapter suggests writing a function whenever you expect to repeat the same code more than once.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/builtin-data-structures/work.html
+```
+
+###
+
+Your page shows two findings about how Python stores data: a set finds a value in about the same time at any size, and UTF-8 text takes more bytes than characters once it leaves plain English. Both matter more as datasets grow.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "builtin-data-structures")
+```

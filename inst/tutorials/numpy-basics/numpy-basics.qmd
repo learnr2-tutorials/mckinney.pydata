@@ -1,0 +1,1016 @@
+---
+title: "NumPy Basics: Arrays and Vectorized Computation"
+subtitle: "Arrays, views, Boolean indexing, and ufuncs, then 5,000 random walks simulated at once."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 4
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 4: NumPy Basics: Arrays and Vectorized Computation](https://wesmckinney.com/book/numpy-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will build, index, and compute with **[NumPy](https://numpy.org/doc/stable/)** arrays, and then simulate thousands of random walks at once, using **[Matplotlib](https://matplotlib.org/stable/)** to picture the results. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `numpy-basics`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"NumPy Basics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named numpy-basics. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"NumPy Basics\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+**NumPy**, short for Numerical Python, supplies the array that most of Python's scientific libraries use to pass data to one another. Travis Oliphant created it in 2005 by merging two earlier array projects, Numeric and Numarray, which had split the community.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `os`, `numpy as np`, and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports os, numpy as np, and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+###
+
+The chapter warns against importing every name from **NumPy** at once with a star import. The package holds functions such as `min()` and `max()` whose names clash with Python's own, so `np.` keeps it clear which one you mean.
+
+## Arrays, indexing, and ufuncs
+
+The **NumPy** array lets you compute on whole blocks of numbers at once. This section works the chapter's small arrays to see data types, views, and Boolean indexing, then draws random numbers and computes a function over a grid of a million points.
+
+### Exercise 1
+
+Add a chunk to `work.qmd` that makes an array from the nested list `[[1.5, -0.1, 3], [0, -3, 6.5]]`. Print the array times 10, the array added to itself, and the array's shape and data type. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to work.qmd that makes an array from the nested list [[1.5, -0.1, 3], [0, -3, 6.5]]. Print the array times 10, the array added to itself, and the array's shape and data type. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-1-answer
+#| echo: true
+data = np.array([[1.5, -0.1, 3], [0, -3, 6.5]])
+print(data * 10)
+print(data + data)
+print(data.shape, data.dtype)
+```
+
+###
+
+An *ndarray*, **NumPy**'s array, holds values that all share one data type, arranged in a shape such as 2 rows by 3 columns. Arithmetic applies to every element at once, with no loop, which **NumPy** calls *vectorization*.
+
+### Exercise 2
+
+Change the code to convert the array `[3.7, -1.2, -2.6, 0.5, 12.9, 10.1]` to 32-bit integers, and the array of strings `["1.25", "-9.6", "42"]` to floats. Print both results. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-2
+#| echo: false
+learnr2::question(
+  "Change the code to convert the array [3.7, -1.2, -2.6, 0.5, 12.9, 10.1] to 32-bit integers, and the array of strings [\"1.25\", \"-9.6\", \"42\"] to floats. Print both results. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-2-answer
+#| echo: true
+arr = np.array([3.7, -1.2, -2.6, 0.5, 12.9, 10.1])
+print(arr.astype(np.int32))
+
+numeric_strings = np.array(["1.25", "-9.6", "42"])
+print(numeric_strings.astype(float))
+```
+
+###
+
+Converting floats to integers drops the decimals rather than rounding, so 12.9 became 12 and -2.6 became -2. A *dtype* names the kind of value and the number of bits it takes, as in float64, a 64-bit decimal, or int32.
+
+### Exercise 3
+
+Change the code to make an array of the integers 0 to 9 and set positions 5 to 7 to 12. Save those three positions under a new name, set the middle one to 12345 through that name, and print the original array. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-3
+#| echo: false
+learnr2::question(
+  "Change the code to make an array of the integers 0 to 9 and set positions 5 to 7 to 12. Save those three positions under a new name, set the middle one to 12345 through that name, and print the original array. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-3-answer
+#| echo: true
+arr = np.arange(10)
+arr[5:8] = 12
+arr_slice = arr[5:8]
+arr_slice[1] = 12345
+print(arr)
+```
+
+###
+
+A slice of an array is a *view*: it shares memory with the original, so the 12345 written through `arr_slice` appears in `arr`. **NumPy** avoids copying because its arrays can be huge, and you ask for a copy explicitly when you want one.
+
+### Exercise 4
+
+In your own words, what is a view of an array?
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-4
+#| echo: false
+learnr2::question(
+  "In your own words, what is a view of an array?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A view is a part of an array, such as a slice, that shares the original array's memory instead of copying it. Changing a value through the view changes the original array too.
+
+###
+
+Python lists behave the other way, since slicing a list copies its elements into a new list. **[pandas](https://pandas.pydata.org/docs/)**, which builds on **NumPy**, also hands back views in many cases, so the habit of asking for a copy carries over.
+
+### Exercise 5
+
+Change the code to make the 3-by-3 array `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]`. Show the element in row 0, column 2, the first two rows from column 1 on, the first two columns of row 1, and the first column as a column. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-5
+#| echo: false
+learnr2::question(
+  "Change the code to make the 3-by-3 array [[1, 2, 3], [4, 5, 6], [7, 8, 9]]. Show the element in row 0, column 2, the first two rows from column 1 on, the first two columns of row 1, and the first column as a column. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-5-answer
+#| echo: true
+arr2d = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+print(arr2d[0, 2])
+print(arr2d[:2, 1:])
+print(arr2d[1, :2])
+print(arr2d[:, :1])
+```
+
+###
+
+In a two-dimensional array, axis 0 runs down the rows and axis 1 across the columns, and an index such as `[0, 2]` gives one position for each axis. Mixing a single number with a slice drops a dimension, so row 1's first two columns came back as a flat array of two values.
+
+### Exercise 6
+
+Change the code to make the array of names `["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"]` and the 7-by-2 array below, one row per name. Show which names equal `"Bob"`, the rows for Bob, and the rows for Bob or Will. Render.
+
+```python
+data = np.array([[4, 7], [0, 2], [-5, 6], [0, 0], [1, 2], [-12, -4], [3, 4]])
+```
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-6
+#| echo: false
+learnr2::question(
+  "Change the code to make the array of names [\"Bob\", \"Joe\", \"Will\", \"Bob\", \"Will\", \"Joe\", \"Joe\"] and the 7-by-2 array below, one row per name. Show which names equal \"Bob\", the rows for Bob, and the rows for Bob or Will. Render. data = np.array([[4, 7], [0, 2], [-5, 6], [0, 0], [1, 2], [-12, -4], [3, 4]]) In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-6-answer
+#| echo: true
+names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+data = np.array([[4, 7], [0, 2], [-5, 6], [0, 0], [1, 2], [-12, -4], [3, 4]])
+print(names == "Bob")
+print(data[names == "Bob"])
+print(data[(names == "Bob") | (names == "Will")])
+```
+
+###
+
+Comparing an array with a value gives a *Boolean array* of True and False, and indexing with it keeps the rows where it is True. Conditions combine with `&` for and and `|` for or, because Python's keywords `and` and `or` fail on arrays.
+
+### Exercise 7
+
+Change the code to set every negative value in `data` to 0 and print it. Then set every row whose name is not Joe to 7, and print it again. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-7
+#| echo: false
+learnr2::question(
+  "Change the code to set every negative value in data to 0 and print it. Then set every row whose name is not Joe to 7, and print it again. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-7-answer
+#| echo: true
+names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+data = np.array([[4, 7], [0, 2], [-5, 6], [0, 0], [1, 2], [-12, -4], [3, 4]])
+data[data < 0] = 0
+print(data)
+data[names != "Joe"] = 7
+print(data)
+```
+
+###
+
+Assigning through a Boolean array changes only the positions where it is True, which makes cleaning rules such as "negative means zero" one line long. Joe's three rows, rows 1, 5, and 6, kept their values in the second step.
+
+### Exercise 8
+
+Change the code to make a random number generator with seed 12345, draw two arrays of 8 values each from the standard normal distribution, and print both and their element-wise maximum, rounded to four decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-8
+#| echo: false
+learnr2::question(
+  "Change the code to make a random number generator with seed 12345, draw two arrays of 8 values each from the standard normal distribution, and print both and their element-wise maximum, rounded to four decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-8-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+x = rng.standard_normal(8)
+y = rng.standard_normal(8)
+print(x.round(4))
+print(y.round(4))
+print(np.maximum(x, y).round(4))
+```
+
+###
+
+The numbers are *pseudorandom*: a generator produces them by a fixed rule from its seed, so the same seed gives everyone the same values. Functions such as the element-wise maximum, which work on every element of whole arrays, are called *universal functions*, or ufuncs.
+
+### Exercise 9
+
+Change the code to draw a 4-by-4 array of standard normal values from a new generator with seed 12345. Show a new array with 2 in place of each positive value and -2 in place of each other value, and count the positive values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-9
+#| echo: false
+learnr2::question(
+  "Change the code to draw a 4-by-4 array of standard normal values from a new generator with seed 12345. Show a new array with 2 in place of each positive value and -2 in place of each other value, and count the positive values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-9-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((4, 4))
+print(np.where(arr > 0, 2, -2))
+print((arr > 0).sum())
+```
+
+###
+
+Choosing between two values element by element, without a loop, is the array version of Python's `x if condition else y`. Only 6 of the 16 values are positive, and summing the Boolean array counted them, because True counts as 1 and False as 0.
+
+### Exercise 10
+
+Change the code to draw a 5-by-4 array of standard normal values with seed 12345. Show its overall mean, the mean of each row, and the sum of each column, rounded to four decimal places, and the running total of the integers 0 to 7. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-10
+#| echo: false
+learnr2::question(
+  "Change the code to draw a 5-by-4 array of standard normal values with seed 12345. Show its overall mean, the mean of each row, and the sum of each column, rounded to four decimal places, and the running total of the integers 0 to 7. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-10-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+arr = rng.standard_normal((5, 4))
+print(arr.mean().round(4))
+print(arr.mean(axis=1).round(4))
+print(arr.sum(axis=0).round(4))
+print(np.arange(8).cumsum())
+```
+
+###
+
+A summary along an axis collapses that axis, so the row means have one value per row and the column sums one per column. A running total, or *cumulative sum*, keeps every intermediate result, and it is the tool that turns coin flips into a random walk.
+
+### Exercise 11
+
+Change the code to make 1,000 evenly spaced points from -5 up to 5 in steps of 0.01, form every (x, y) pair of them on a grid, and compute the square root of x squared plus y squared at each pair. Print the grid's shape and its smallest and largest values. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-11
+#| echo: false
+learnr2::question(
+  "Change the code to make 1,000 evenly spaced points from -5 up to 5 in steps of 0.01, form every (x, y) pair of them on a grid, and compute the square root of x squared plus y squared at each pair. Print the grid's shape and its smallest and largest values. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-11-answer
+#| echo: true
+points = np.arange(-5, 5, 0.01)
+xs, ys = np.meshgrid(points, points)
+z = np.sqrt(xs ** 2 + ys ** 2)
+print(z.shape)
+print(z.min(), z.max())
+```
+
+###
+
+The grid holds a million distances from the point (0, 0), computed by an expression written just as it would be for a single pair of numbers. The smallest is not exactly 0 but about 0.00000000000015, because adding 0.01 again and again builds up tiny rounding errors, so no point lands exactly on 0.
+
+### Exercise 12
+
+Change the code to draw the grid of values as an image. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-12
+#| echo: false
+learnr2::question(
+  "Change the code to draw the grid of values as an image. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-12-answer
+#| echo: true
+#| fig-alt: "Image plot of a 1,000 by 1,000 grid of values, with axes counting its rows and columns from 0 to 999. The color is darkest at the center and grows lighter in circles toward the corners."
+points = np.arange(-5, 5, 0.01)
+xs, ys = np.meshgrid(points, points)
+z = np.sqrt(xs ** 2 + ys ** 2)
+
+fig, ax = plt.subplots()
+ax.imshow(z)
+plt.show()
+```
+
+###
+
+The image is dark at the center and grows lighter in circles, since every point at the same distance from the center gets the same value. Its axes count rows and columns of the grid, 0 to 999, rather than the x and y values behind them.
+
+### Exercise 13
+
+Finish the plot with x and y axes running from -5 to 5, a color bar, a title, a subtitle stating the main finding, axis labels, a caption, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-13
+#| echo: false
+learnr2::question(
+  "Finish the plot with x and y axes running from -5 to 5, a color bar, a title, a subtitle stating the main finding, axis labels, a caption, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: arrays-indexing-and-ufuncs-13-answer
+#| echo: true
+#| fig-alt: "Image plot of the distance from the origin for x and y from -5 to 5, with a color bar. Values rise in circles from 0 at the center to 7.07 in the corners."
+points = np.arange(-5, 5, 0.01)
+xs, ys = np.meshgrid(points, points)
+z = np.sqrt(xs ** 2 + ys ** 2)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+image = ax.imshow(z, extent=[-5, 5, -5, 5], origin="lower")
+fig.colorbar(image, ax=ax, label="Distance from (0, 0)")
+fig.suptitle("Distance from the Origin Across a Grid of Points", fontweight="bold")
+ax.set_title(f"Values rise in circles from 0 at the center to {z.max():.2f} in the corners", fontsize=10)
+ax.set_xlabel("x")
+ax.set_ylabel("y")
+ax.spines[["top", "right"]].set_visible(False)
+fig.text(0.01, 0.01, "Source: sqrt(x² + y²) on a 1,000 × 1,000 grid from -5 to 4.99, following chapter 4", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+An image puts row 0 at the top unless told otherwise, so the finished plot moves it to the bottom to match an ordinary y axis. A grid would hide the image, so this plot leaves it out and lets the color bar give the values.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The image shows the distance from the origin for every point on a grid with x and y from -5 to 5. The color is darkest at the center, where the distance is 0, and grows lighter in circles out to 7.07 in the corners.
+
+###
+
+Replacing loops with whole-array expressions like this one is what the chapter means by array-oriented programming. **NumPy** runs such expressions in compiled C code, which the chapter puts at 10 to 100 times faster than the same work done in a Python loop.
+
+### Exercise 15
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add array basics and grid image
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: arrays-indexing-and-ufuncs-15
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add array basics and grid image\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+numpy-basics $ git log --oneline -3
+7d2a9c4 Add array basics and grid image
+e81f03b Initial setup with work.qmd and .gitignore
+```
+
+###
+
+**NumPy** also does linear algebra: `*` multiplies two arrays element by element, while `@` performs matrix multiplication. Its `numpy.linalg` module adds inverses, determinants, and decompositions such as the QR and singular value decompositions.
+
+## Random walks
+
+A random walk adds up a sequence of random steps, and the chapter uses it to show array programming at work. This section simulates one walk, saves it to disk, and then simulates 5,000 walks at once to study how long they take to stray far from 0.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `work.qmd`. With a generator seeded at 12345, simulate a random walk that starts at 0 and takes 1,000 steps, each +1 or -1 with equal chance. Print the walk's lowest and highest points. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd. With a generator seeded at 12345, simulate a random walk that starts at 0 and takes 1,000 steps, each +1 or -1 with equal chance. Print the walk's lowest and highest points. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-1-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+draws = rng.integers(0, 2, size=1000)
+steps = np.where(draws == 0, 1, -1)
+walk = steps.cumsum()
+print(walk.min(), walk.max())
+```
+
+###
+
+A *random walk* is the running total of random steps, so a whole walk is one array of coin flips turned into +1 and -1, followed by a cumulative sum. This walk dipped only to -8 but climbed as high as 50.
+
+### Exercise 2
+
+Change the code to find the step at which the walk first gets 10 or more away from 0, in either direction. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-2
+#| echo: false
+learnr2::question(
+  "Change the code to find the step at which the walk first gets 10 or more away from 0, in either direction. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-2-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+walk = np.where(rng.integers(0, 2, size=1000) == 0, 1, -1).cumsum()
+print((np.abs(walk) >= 10).argmax() + 1)
+```
+
+###
+
+The *first crossing time* is the step at which a walk first reaches a level, here step 156. The position of the first True in a Boolean array gives it, plus one, because positions count from 0 while steps count from 1.
+
+### Exercise 3
+
+Change the code to save the walk to a file, `walk.npy`, in **NumPy**'s own binary format, load it back, and check that every value matches. Print the file's size in bytes. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-3
+#| echo: false
+learnr2::question(
+  "Change the code to save the walk to a file, walk.npy, in NumPy's own binary format, load it back, and check that every value matches. Print the file's size in bytes. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-3-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+walk = np.where(rng.integers(0, 2, size=1000) == 0, 1, -1).cumsum()
+np.save("walk.npy", walk)
+print((np.load("walk.npy") == walk).all())
+print(os.path.getsize("walk.npy"))
+```
+
+###
+
+The file takes 8,128 bytes: 8 bytes for each of the 1,000 64-bit integers, plus a short header recording the shape and dtype. Several arrays can share one file, compressed or not, though the chapter notes that **pandas** is the better tool for text and tables.
+
+### Exercise 4
+
+Change the code to simulate 5,000 walks of 1,000 steps at once, one walk per row, with a new generator seeded at 12345. Print the shape of the result and the highest and lowest points reached by any walk. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-4
+#| echo: false
+learnr2::question(
+  "Change the code to simulate 5,000 walks of 1,000 steps at once, one walk per row, with a new generator seeded at 12345. Print the shape of the result and the highest and lowest points reached by any walk. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-4-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+draws = rng.integers(0, 2, size=(5000, 1000))
+walks = np.where(draws > 0, 1, -1).cumsum(axis=1)
+print(walks.shape)
+print(walks.max(), walks.min())
+```
+
+###
+
+Drawing a two-dimensional array of flips and summing along each row simulates every walk in one pass, with no loop over walks. The most extreme walks reached 114 and -120, far beyond the single walk's 50.
+
+### Exercise 5
+
+Change the code to show the mean and standard deviation of where the 5,000 walks end after 1,000 steps. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-5
+#| echo: false
+learnr2::question(
+  "Change the code to show the mean and standard deviation of where the 5,000 walks end after 1,000 steps. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-5-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+walks = np.where(rng.integers(0, 2, size=(5000, 1000)) > 0, 1, -1).cumsum(axis=1)
+ends = walks[:, -1]
+print(ends.mean(), ends.std())
+```
+
+###
+
+The walks end near 0 on average, at -0.24, but with a standard deviation of 31.8. Theory says a walk of n equal steps of size 1 spreads with a standard deviation of the square root of n, and the square root of 1,000 is 31.6.
+
+### Exercise 6
+
+Change the code to count how many of the 5,000 walks get 30 or more away from 0 at some point. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-6
+#| echo: false
+learnr2::question(
+  "Change the code to count how many of the 5,000 walks get 30 or more away from 0 at some point. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-6-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+walks = np.where(rng.integers(0, 2, size=(5000, 1000)) > 0, 1, -1).cumsum(axis=1)
+hits30 = (np.abs(walks) >= 30).any(axis=1)
+print(hits30.sum())
+```
+
+###
+
+Only 3,395 walks, about 68 percent, reach 30 in either direction within 1,000 steps. The other 1,605 have no crossing time at all, which matters as soon as you average the crossing times.
+
+### Exercise 7
+
+Change the code to find, for each walk that gets 30 or more away from 0, the step at which it first does so. Print the mean, median, smallest, and largest of those steps. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: random-walks-7
+#| echo: false
+learnr2::question(
+  "Change the code to find, for each walk that gets 30 or more away from 0, the step at which it first does so. Print the mean, median, smallest, and largest of those steps. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-7-answer
+#| echo: true
+rng = np.random.default_rng(seed=12345)
+walks = np.where(rng.integers(0, 2, size=(5000, 1000)) > 0, 1, -1).cumsum(axis=1)
+hits30 = (np.abs(walks) >= 30).any(axis=1)
+crossing = (np.abs(walks[hits30]) >= 30).argmax(axis=1) + 1
+print(crossing.mean(), np.median(crossing), crossing.min(), crossing.max())
+```
+
+###
+
+The mean crossing step is 501.6 and the median 470, with the latest at exactly step 1,000, the last step simulated. That ceiling means the average leaves out every walk that would have crossed later, so it understates the typical crossing time.
+
+### Exercise 8
+
+Change the code to draw a histogram of those crossing steps. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: random-walks-8
+#| echo: false
+learnr2::question(
+  "Change the code to draw a histogram of those crossing steps. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-8-answer
+#| echo: true
+#| fig-alt: "Histogram of the step at which each of 3,395 random walks first reached 30 or -30, from about 50 to 1,000. Counts rise quickly to a peak between about 250 and 350 and then fall slowly, still high at 1,000."
+rng = np.random.default_rng(seed=12345)
+walks = np.where(rng.integers(0, 2, size=(5000, 1000)) > 0, 1, -1).cumsum(axis=1)
+hits30 = (np.abs(walks) >= 30).any(axis=1)
+crossing = (np.abs(walks[hits30]) >= 30).argmax(axis=1) + 1
+
+fig, ax = plt.subplots()
+ax.hist(crossing)
+plt.show()
+```
+
+###
+
+Crossings are rare before step 100 and most common around steps 250 to 350. The right side stops abruptly at 1,000 while the bars are still tall, a sign of walks that were cut off rather than walks that never would have crossed.
+
+### Exercise 9
+
+Finish the plot with bins 50 steps wide, a title, a subtitle stating the main finding, axis labels, a caption naming the simulation, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: random-walks-9
+#| echo: false
+learnr2::question(
+  "Finish the plot with bins 50 steps wide, a title, a subtitle stating the main finding, axis labels, a caption naming the simulation, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: random-walks-9-answer
+#| echo: true
+#| fig-alt: "Histogram of the step at which each random walk first reached 30 or -30, in bins of 50 steps. 3,395 of 5,000 walks got there within 1,000 steps, at a median of step 470, and the counts are still well above zero in the last bin."
+rng = np.random.default_rng(seed=12345)
+walks = np.where(rng.integers(0, 2, size=(5000, 1000)) > 0, 1, -1).cumsum(axis=1)
+hits30 = (np.abs(walks) >= 30).any(axis=1)
+crossing = (np.abs(walks[hits30]) >= 30).argmax(axis=1) + 1
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.hist(crossing, bins=range(0, 1001, 50), edgecolor="white")
+fig.suptitle("Steps Until a Random Walk First Reaches 30 or -30", fontweight="bold")
+ax.set_title(f"{hits30.sum():,} of 5,000 walks got there within 1,000 steps, at a median of step {np.median(crossing):.0f}", fontsize=10)
+ax.set_xlabel("Step of first crossing")
+ax.set_ylabel("Number of walks")
+ax.xaxis.set_major_formatter("{x:,.0f}")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: 5,000 simulated walks of 1,000 steps, seed 12345, following chapter 4", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+Data that stop at a fixed limit, so that some outcomes are known only to come later, are called *censored*. Here 1,605 walks are censored at step 1,000, so a longer simulation would push both the mean and the median later.
+
+### Exercise 10
+
+Describe what this graphic shows.
+
+```{r}
+#| label: random-walks-10
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The histogram shows the step at which each simulated random walk first got 30 away from 0. Of 5,000 walks, 3,395 got there within 1,000 steps, at a median of step 470, and the counts are still high when the simulation stops at step 1,000.
+
+###
+
+The simulation needed an array of five million steps, 40 million bytes as 64-bit integers. The chapter warns that this all-at-once approach can exhaust memory for bigger simulations, which then have to be run in pieces.
+
+## Summary
+
+This tutorial covered [Chapter 4: NumPy Basics: Arrays and Vectorized Computation](https://wesmckinney.com/book/numpy-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You built, indexed, and computed with **NumPy** arrays, and then simulated thousands of random walks at once, using **Matplotlib** to picture the results.
+
+For more, read [NumPy: the absolute basics for beginners](https://numpy.org/doc/stable/user/absolute_beginners.html) in the **NumPy** documentation, and its guide to [random number generation](https://numpy.org/doc/stable/reference/random/index.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `numpy-basics` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your numpy-basics repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/numpy-basics/blob/main/work.qmd
+```
+
+###
+
+Your repo also holds `walk.npy`, the single walk saved in **NumPy**'s binary format. Anyone with **NumPy** can load it back exactly, with its shape and data type intact.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/numpy-basics/work.html
+```
+
+###
+
+Your page shows a function computed over a million grid points in one expression, and the crossing times of 5,000 random walks simulated in one pass. **pandas**, the subject of the next chapter, keeps this array-based style and adds labels for rows and columns.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "numpy-basics")
+```

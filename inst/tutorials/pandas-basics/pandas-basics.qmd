@@ -1,0 +1,1089 @@
+---
+title: "Getting Started with pandas"
+subtitle: "Series, DataFrames, and alignment by label, then what daily stock returns reveal about trading volume."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 5
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(reticulate)
+```
+
+```{python}
+#| label: setup-py
+#| include: false
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 5: Getting Started with pandas](https://wesmckinney.com/book/pandas-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You will build **[pandas](https://pandas.pydata.org/docs/)** Series and DataFrames, select, align, sort, and rank their contents, and then summarize six years of daily stock prices and trading volumes, using **[Matplotlib](https://matplotlib.org/stable/)** to plot the results. Open this tutorial in Chrome or Edge, so that its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `pandas-basics`. If you are not, create one and then connect to it.
+
+Create a new file, `work.qmd`, with the title `"Getting Started with pandas"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render work.qmd
+```
+
+Open `work.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `work_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named pandas-basics. If you are not, create one and then connect to it. Create a new file, work.qmd, with the title \"Getting Started with pandas\" and your name as the author. In a bash Terminal, render it: quarto render work.qmd Open work.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with work_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+work_files
+```
+
+###
+
+**pandas** borrows **[NumPy](https://numpy.org/doc/stable/)**'s style of computing on whole arrays without loops, but it is built for tables whose columns hold different types. McKinney stepped back from its daily development in 2013, and a community of thousands of contributors has run it since.
+
+### Exercise 2
+
+Add a Python code chunk to `work.qmd` that imports `pandas as pd` and `matplotlib.pyplot as plt`. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a Python code chunk to work.qmd that imports pandas as pd and matplotlib.pyplot as plt. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+###
+
+The book writes `pd.` before every **pandas** name, just as it writes `np.` for **NumPy**. Some people also import the two most used names, `Series` and `DataFrame`, on their own so they can skip the prefix.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `pandas-basics` repo. In the bash Terminal, run `ls`.
+
+CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the pandas-basics repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+pandas-basics $ ls
+data  work.html  work.qmd  work_files
+```
+
+###
+
+Most of the chapter works with small tables typed in by hand, and only its section on descriptive statistics uses a real dataset. That dataset, daily stock prices and volumes, goes in this `data` directory.
+
+## Series, DataFrames, and essential functionality
+
+**pandas** has two workhorse structures, the Series and the DataFrame. This section builds both from the chapter's small tables of state populations and practices selecting, aligning, reindexing, sorting, and ranking their contents.
+
+### Exercise 1
+
+Add a chunk to `work.qmd` that makes a Series from the dictionary below. Make a second Series from the same dictionary, indexed by the states California, Ohio, Oregon, and Texas, and print it and which of its values are missing. Render.
+
+```python
+sdata = {"Ohio": 35000, "Texas": 71000, "Oregon": 16000, "Utah": 5000}
+```
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to work.qmd that makes a Series from the dictionary below. Make a second Series from the same dictionary, indexed by the states California, Ohio, Oregon, and Texas, and print it and which of its values are missing. Render. sdata = {\"Ohio\": 35000, \"Texas\": 71000, \"Oregon\": 16000, \"Utah\": 5000} In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-1-answer
+#| echo: true
+sdata = {"Ohio": 35000, "Texas": 71000, "Oregon": 16000, "Utah": 5000}
+obj3 = pd.Series(sdata)
+obj4 = pd.Series(sdata, index=["California", "Ohio", "Oregon", "Texas"])
+print(obj4)
+print(obj4.isna())
+```
+
+###
+
+A *Series* holds a single column of values together with a label for each value, its *index*. California has no value in the dictionary, so it gets NaN, the marker **pandas** uses for a missing value, while Utah, left out of the index, is dropped.
+
+### Exercise 2
+
+Change the code to add the two Series together and print the result. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-2
+#| echo: false
+learnr2::question(
+  "Change the code to add the two Series together and print the result. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-2-answer
+#| echo: true
+sdata = {"Ohio": 35000, "Texas": 71000, "Oregon": 16000, "Utah": 5000}
+obj3 = pd.Series(sdata)
+obj4 = pd.Series(sdata, index=["California", "Ohio", "Oregon", "Texas"])
+obj3 + obj4
+```
+
+###
+
+**pandas** matched the values by label, not by position, and the result has every label found in either Series. This is *data alignment*: a label in only one of the two, such as California or Utah, gets NaN, much like a row with no partner in a database join.
+
+### Exercise 3
+
+In your own words, what is data alignment in pandas?
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-3
+#| echo: false
+learnr2::question(
+  "In your own words, what is data alignment in pandas?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Data alignment means pandas lines up values by their labels before doing arithmetic, instead of by their positions. The result has every label from either object, and a label that appears in only one of them gets a missing value.
+
+###
+
+A Series also works like a dictionary of fixed length, so `"Ohio" in obj3` asks whether "Ohio" is one of its labels. That is why the chapter can turn a dictionary into a Series and back without losing anything.
+
+### Exercise 4
+
+Change the code to make a DataFrame from the dictionary below. Add a `debt` column from a Series holding -1.2, -1.5, and -1.7 with the labels 2, 4, and 5, and a column saying whether each row's state is Ohio. Print it. Render.
+
+```python
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+```
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-4
+#| echo: false
+learnr2::question(
+  "Change the code to make a DataFrame from the dictionary below. Add a debt column from a Series holding -1.2, -1.5, and -1.7 with the labels 2, 4, and 5, and a column saying whether each row's state is Ohio. Print it. Render. data = {\"state\": [\"Ohio\", \"Ohio\", \"Ohio\", \"Nevada\", \"Nevada\", \"Nevada\"], \"year\": [2000, 2001, 2002, 2001, 2002, 2003], \"pop\": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]} In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-4-answer
+#| echo: true
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+frame = pd.DataFrame(data)
+frame["debt"] = pd.Series([-1.2, -1.5, -1.7], index=[2, 4, 5])
+frame["eastern"] = frame["state"] == "Ohio"
+frame
+```
+
+###
+
+A *DataFrame* is a table of named columns that can each hold a different type, much like a dictionary whose values are Series with a common index. The debt values landed in rows 2, 4, and 5 because a Series added as a column is aligned by its labels, leaving NaN everywhere else.
+
+### Exercise 5
+
+Change the code to show the year and population of Nevada's rows, choosing rows and columns by label, and then the row in position 2, chosen by position. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-5
+#| echo: false
+learnr2::question(
+  "Change the code to show the year and population of Nevada's rows, choosing rows and columns by label, and then the row in position 2, chosen by position. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-5-answer
+#| echo: true
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+frame = pd.DataFrame(data)
+print(frame.loc[frame["state"] == "Nevada", ["year", "pop"]])
+print(frame.iloc[2])
+```
+
+###
+
+`loc` selects by label and `iloc` by position, and each takes rows first and then columns. A single row comes back as a Series whose type is object, since it mixes text, a whole number, and a decimal.
+
+### Exercise 6
+
+Change the code to make a Series of 0.0, 1.0, and 2.0 with the default index. Try to get its last value with -1 in square brackets, printing the error, and then get the last value by position. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-6
+#| echo: false
+learnr2::question(
+  "Change the code to make a Series of 0.0, 1.0, and 2.0 with the default index. Try to get its last value with -1 in square brackets, printing the error, and then get the last value by position. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-6-answer
+#| echo: true
+ser = pd.Series([0.0, 1.0, 2.0])
+try:
+    ser[-1]
+except KeyError as error:
+    print(repr(error))
+
+print(ser.iloc[-1])
+```
+
+###
+
+With whole numbers as labels, square brackets look for the label -1, which does not exist, instead of counting from the end as a list would. The chapter's advice is to say what you mean with `loc` for labels and `iloc` for positions.
+
+### Exercise 7
+
+Change the code to sort the state and year frame from the largest population to the smallest. Then rank the values 7, -5, 7, 4, 2, 0, 4 from smallest to largest. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-7
+#| echo: false
+learnr2::question(
+  "Change the code to sort the state and year frame from the largest population to the smallest. Then rank the values 7, -5, 7, 4, 2, 0, 4 from smallest to largest. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-7-answer
+#| echo: true
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+print(pd.DataFrame(data).sort_values("pop", ascending=False))
+print(pd.Series([7, -5, 7, 4, 2, 0, 4]).rank())
+```
+
+###
+
+Sorting kept each row's original label, so the index now reads 2, 5, 4, 3, 1, 0. A *rank* numbers the values from 1 up, and tied values share the average of their places, which is why the two 7s both get 6.5.
+
+### Exercise 8
+
+Change the code to make a DataFrame from the nested dictionary below, with states as columns and years as rows. Then extend its rows to every year from 2000 to 2003, and print it. Render.
+
+```python
+populations = {"Ohio": {2000: 1.5, 2001: 1.7, 2002: 3.6},
+               "Nevada": {2001: 2.4, 2002: 2.9}}
+```
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-8
+#| echo: false
+learnr2::question(
+  "Change the code to make a DataFrame from the nested dictionary below, with states as columns and years as rows. Then extend its rows to every year from 2000 to 2003, and print it. Render. populations = {\"Ohio\": {2000: 1.5, 2001: 1.7, 2002: 3.6}, \"Nevada\": {2001: 2.4, 2002: 2.9}} In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-8-answer
+#| echo: true
+populations = {"Ohio": {2000: 1.5, 2001: 1.7, 2002: 3.6},
+               "Nevada": {2001: 2.4, 2002: 2.9}}
+pd.DataFrame(populations).reindex(range(2000, 2004))
+```
+
+###
+
+*Reindexing* makes a new object arranged by the labels you give it, adding missing values for labels it did not have, and dropping does the reverse. Notice that this nested dictionary has no value for Nevada in 2003, though the first frame gave it 3.2.
+
+### Exercise 9
+
+Change the code to plot population against year from the state and year frame, with one line for each state. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-9
+#| echo: false
+learnr2::question(
+  "Change the code to plot population against year from the state and year frame, with one line for each state. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-9-answer
+#| echo: true
+#| fig-alt: "Line plot of population against year for Ohio and Nevada. Ohio's line runs from 2000 to 2002 and rises steeply in its last year, while Nevada's runs from 2001 to 2003 and rises gently."
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+frame = pd.DataFrame(data)
+
+fig, ax = plt.subplots()
+for state in ["Ohio", "Nevada"]:
+    rows = frame[frame["state"] == state]
+    ax.plot(rows["year"], rows["pop"], marker="o", label=state)
+ax.legend()
+plt.show()
+```
+
+###
+
+Ohio's line covers 2000 to 2002 and Nevada's 2001 to 2003, so they overlap in only two years. The year axis shows half years such as 2000.5, which no row holds.
+
+### Exercise 10
+
+Finish the plot with one tick per year, a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-10
+#| echo: false
+learnr2::question(
+  "Finish the plot with one tick per year, a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: series-dataframes-and-essential-functionality-10-answer
+#| echo: true
+#| fig-alt: "Line plot of the chapter's made-up population figures for Ohio, 2000 to 2002, and Nevada, 2001 to 2003. Ohio's figure jumps by 1.9 in 2002, while Nevada's grows by 0.3 to 0.5 a year."
+data = {"state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+        "year": [2000, 2001, 2002, 2001, 2002, 2003],
+        "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2]}
+frame = pd.DataFrame(data)
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+for state in ["Ohio", "Nevada"]:
+    rows = frame[frame["state"] == state]
+    ax.plot(rows["year"], rows["pop"], marker="o", label=state)
+ax.set_xticks(range(2000, 2004))
+fig.suptitle("Population by Year in the Chapter's Example Table", fontweight="bold")
+ax.set_title("Ohio's figure jumps by 1.9 in 2002, while Nevada's grows by 0.3 to 0.5 a year", fontsize=10)
+ax.set_xlabel("Year")
+ax.set_ylabel("Population (made-up figures)")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, alpha=0.3)
+fig.text(0.01, 0.01, "Source: example table from Python for Data Analysis, 3rd edition, chapter 5 (made-up figures)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The figures are invented for the example: Ohio really had about 11.4 million people in 2000, far more than Nevada's 2 million. A table this small is for learning the tools, and real datasets raise the questions those tools answer.
+
+### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The line plot shows the chapter's made-up population figures for Ohio from 2000 to 2002 and for Nevada from 2001 to 2003. Ohio's figure jumps by 1.9 in 2002, while Nevada's grows by 0.3 to 0.5 a year.
+
+###
+
+A **pandas** *Index* holds the labels of a Series or a DataFrame's rows and columns, and it cannot be changed once made. That immutability is what lets several objects share one index safely, the way the debt Series shared row labels with the frame.
+
+### Exercise 12
+
+Stage `work.qmd`, commit with the message below, and push to GitHub:
+
+```default
+Add Series and DataFrame examples
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: series-dataframes-and-essential-functionality-12
+#| echo: false
+learnr2::question(
+  "Stage work.qmd, commit with the message \"Add Series and DataFrame examples\", and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+pandas-basics $ git log --oneline -3
+4e7b1d9 Add Series and DataFrame examples
+a03c6f2 Initial setup with work.qmd and .gitignore
+```
+
+###
+
+In **pandas** 3, assigning through two selections in a row, such as `frame["pop"][0] = 1`, no longer changes `frame`. One `loc` with both the row and the column, `frame.loc[0, "pop"] = 1`, is the form that works.
+
+## Descriptive statistics
+
+**pandas** objects come with methods for summary statistics that skip missing values on their own. This section applies them to six years of daily stock prices and trading volumes for four technology companies.
+
+### Exercise 1
+
+Download `yahoo_price.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/pandas-basics/data/yahoo_price.csv` and `yahoo_volume.csv` from `https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/pandas-basics/data/yahoo_volume.csv`, and save both in `data/`. In the bash Terminal, run `ls data`.
+
+CP/CR.
+
+```{r}
+#| label: descriptive-statistics-1
+#| echo: false
+learnr2::question(
+  "Download yahoo_price.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/pandas-basics/data/yahoo_price.csv and yahoo_volume.csv from https://github.com/learnr2-tutorials/mckinney.pydata/raw/refs/heads/main/inst/tutorials/pandas-basics/data/yahoo_volume.csv, and save both in data/. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+pandas-basics $ ls data
+yahoo_price.csv  yahoo_volume.csv
+```
+
+###
+
+The two files hold daily closing prices and numbers of shares traded for Apple, Google, IBM, and Microsoft, first downloaded from Yahoo Finance. The book ships them as Python pickles from an old version of **pandas** that **pandas** 3 cannot read, so this collection converted them to CSV.
+
+### Exercise 2
+
+Start a new chunk at the bottom of `work.qmd` that reads `data/yahoo_price.csv` into a DataFrame called `price`, with its `Date` column as the index, read as dates. Print its size and first five rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of work.qmd that reads data/yahoo_price.csv into a DataFrame called price, with its Date column as the index, read as dates. Print its size and first five rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-2-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+print(price.shape)
+price.head()
+```
+
+###
+
+`price` has 1,714 rows, one per trading day from 4 January 2010 to 21 October 2016, and one column per company. Apple's first price, \$27.99, is far below the roughly \$214 it traded at that day, because the prices are adjusted for its 2014 seven-for-one stock split and for dividends.
+
+### Exercise 3
+
+Change the code to compute each stock's daily return, the percent change in price from the previous trading day, as a DataFrame called `returns`. Print its first and last three rows. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-3
+#| echo: false
+learnr2::question(
+  "Change the code to compute each stock's daily return, the percent change in price from the previous trading day, as a DataFrame called returns. Print its first and last three rows. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-3-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+print(returns.head(3))
+print(returns.tail(3))
+```
+
+###
+
+A *return* is the change in price as a share of the previous price, so Microsoft's 0.042096 on the last day is a gain of 4.21 percent. The first row is all NaN, since the first day has no previous day to compare with.
+
+### Exercise 4
+
+Change the code to show summary statistics for `returns`, rounded to four decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-4
+#| echo: false
+learnr2::question(
+  "Change the code to show summary statistics for returns, rounded to four decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-4-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+returns.describe().round(4)
+```
+
+###
+
+Each count is 1,713, because **pandas** summaries skip missing values unless told otherwise. Apple moved the most from day to day, with a standard deviation of 1.66 percent, and IBM the least, at 1.21 percent.
+
+### Exercise 5
+
+Change the code to show, for each stock, the date of its largest daily gain and the date of its largest daily loss. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-5
+#| echo: false
+learnr2::question(
+  "Change the code to show, for each stock, the date of its largest daily gain and the date of its largest daily loss. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-5-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+pd.DataFrame({"best": returns.idxmax(), "worst": returns.idxmin()})
+```
+
+###
+
+Google's best day, 17 July 2015, a gain of 16.05 percent, came right after a quarterly earnings report, and so did the other seven dates. Earnings are the scheduled moments when news about a company arrives all at once.
+
+### Exercise 6
+
+Change the code to count the trading days in each year of `price`. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-6
+#| echo: false
+learnr2::question(
+  "Change the code to count the trading days in each year of price. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-6-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+price.index.year.value_counts().sort_index()
+```
+
+###
+
+A full year has about 252 trading days, but 2016 has only 204 because the data stop in October. 2012 has 250, two short, because US stock markets closed for two days when Hurricane Sandy struck New York at the end of October.
+
+### Exercise 7
+
+Change the code to show the correlation and the covariance between the daily returns of Microsoft and IBM. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-7
+#| echo: false
+learnr2::question(
+  "Change the code to show the correlation and the covariance between the daily returns of Microsoft and IBM. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-7-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+print(returns["MSFT"].corr(returns["IBM"]))
+print(returns["MSFT"].cov(returns["IBM"]))
+```
+
+###
+
+The *correlation*, 0.50, measures on a scale from -1 to 1 how closely two series move together. The *covariance*, 0.0000887, measures the same thing in the units of the data, so it is tiny here because daily returns are small numbers.
+
+### Exercise 8
+
+Change the code to show the correlations between every pair of the four stocks' returns, rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-8
+#| echo: false
+learnr2::question(
+  "Change the code to show the correlations between every pair of the four stocks' returns, rounded to two decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-8-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+returns.corr().round(2)
+```
+
+###
+
+Every pair lies between 0.39 and 0.50, so the four stocks tend to rise and fall together on the same days, as the whole market does. Microsoft and IBM, the two older technology companies, move together most closely.
+
+### Exercise 9
+
+Change the code to read `data/yahoo_volume.csv` into a DataFrame called `volume` the same way. Show its rows for the eight dates of best and worst days found earlier, picked out with a membership test, and each stock's median volume. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-9
+#| echo: false
+learnr2::question(
+  "Change the code to read data/yahoo_volume.csv into a DataFrame called volume the same way. Show its rows for the eight dates of best and worst days found earlier, picked out with a membership test, and each stock's median volume. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-9-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+volume = pd.read_csv("data/yahoo_volume.csv", index_col="Date", parse_dates=True)
+extreme_days = pd.concat([returns.idxmax(), returns.idxmin()])
+print(volume[volume.index.isin(extreme_days)])
+print(volume.median())
+```
+
+###
+
+On each stock's own best or worst day, far more shares changed hands than usual. Apple traded 365 million shares on 24 January 2013, its worst day, against a median of about 83 million.
+
+### Exercise 10
+
+Change the code to correlate each stock's daily returns with its daily volume. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-10
+#| echo: false
+learnr2::question(
+  "Change the code to correlate each stock's daily returns with its daily volume. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-10-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+volume = pd.read_csv("data/yahoo_volume.csv", index_col="Date", parse_dates=True)
+returns.corrwith(volume)
+```
+
+###
+
+The correlations are close to zero, from -0.20 for IBM to -0.01 for Google, which seems to say volume has little to do with returns. Yet heavy trading came with both the best days and the worst, and gains and losses pull a correlation in opposite directions.
+
+### Exercise 11
+
+Change the code to correlate each stock's daily volume with the size of its return, ignoring whether the price went up or down. Show both sets of correlations side by side in one table, rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("work.qmd")`. CP/CR.
+
+```{r}
+#| label: descriptive-statistics-11
+#| echo: false
+learnr2::question(
+  "Change the code to correlate each stock's daily volume with the size of its return, ignoring whether the price went up or down. Show both sets of correlations side by side in one table, rounded to two decimal places. Render. In the R Terminal, run show_file(\"work.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-11-answer
+#| echo: true
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+volume = pd.read_csv("data/yahoo_volume.csv", index_col="Date", parse_dates=True)
+pd.DataFrame({
+    "return": returns.corrwith(volume),
+    "size_of_return": returns.abs().corrwith(volume)
+}).round(2)
+```
+
+###
+
+With the sign removed, the correlations jump to between 0.42 for Apple and 0.59 for IBM. Volume tracks how much a price moves, not which way, and both columns were computed only after **pandas** aligned the two tables by date.
+
+### Exercise 12
+
+Change the code to draw a bar chart of the two correlations for each stock, with the stocks along the bottom. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: descriptive-statistics-12
+#| echo: false
+learnr2::question(
+  "Change the code to draw a bar chart of the two correlations for each stock, with the stocks along the bottom. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-12-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of the correlation of daily volume with the return and with the size of the return, for Apple, Google, IBM, and Microsoft. The bars for the return sit just below zero, while those for the size of the return reach 0.4 to 0.6."
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+volume = pd.read_csv("data/yahoo_volume.csv", index_col="Date", parse_dates=True)
+correlations = pd.DataFrame({
+    "return": returns.corrwith(volume),
+    "size_of_return": returns.abs().corrwith(volume)
+})
+
+correlations.plot.bar()
+plt.show()
+```
+
+###
+
+The return bars sit at or a little below zero for all four stocks, while the size bars all reach above 0.4. The stock names on the bottom are turned sideways, which makes four short labels hard to read.
+
+### Exercise 13
+
+Finish the plot with level stock names, a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: descriptive-statistics-13
+#| echo: false
+learnr2::question(
+  "Finish the plot with level stock names, a title, a subtitle stating the main finding, axis labels, a legend, a caption naming the source and years, a light grid, and no top or right spines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{python}
+#| label: descriptive-statistics-13-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of the correlation of daily trading volume with the daily return and with its size, for Apple, Google, IBM, and Microsoft, 2010 to 2016. Correlations with the return run from -0.20 to -0.01, while those with its size run from 0.42 to 0.59."
+price = pd.read_csv("data/yahoo_price.csv", index_col="Date", parse_dates=True)
+returns = price.pct_change()
+volume = pd.read_csv("data/yahoo_volume.csv", index_col="Date", parse_dates=True)
+correlations = pd.DataFrame({
+    "Daily return": returns.corrwith(volume),
+    "Size of daily return": returns.abs().corrwith(volume)
+})
+
+fig, ax = plt.subplots(figsize=(7, 4.5))
+correlations.plot.bar(ax=ax, rot=0)
+ax.axhline(0, color="gray", linewidth=0.8)
+ax.set_ylim(-0.25, 0.8)
+fig.suptitle("Correlation of Daily Trading Volume with Returns", fontweight="bold")
+ax.set_title("Volume barely tracks the direction of a price move but clearly tracks its size", fontsize=10)
+ax.set_xlabel("Stock")
+ax.set_ylabel("Correlation with volume")
+ax.legend(title="Correlated with", frameon=False, ncols=2, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.grid(True, axis="y", alpha=0.3)
+fig.text(0.01, 0.01, "Source: yahoo_price.csv and yahoo_volume.csv from Python for Data Analysis, 3rd edition (2010 to 2016)", fontsize=8)
+fig.tight_layout(rect=[0, 0.03, 1, 1])
+plt.show()
+```
+
+###
+
+The chapter correlates returns with volume directly and gets numbers near zero, but that hides a strong relationship. A correlation measures only a straight-line link, so it can miss a relationship in which large values of one go with both ends of the other.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: descriptive-statistics-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The bar chart shows, for Apple, Google, IBM, and Microsoft, how daily trading volume correlates with the daily return and with the size of the return. The correlations with the return are near zero or slightly negative, while those with its size are between 0.42 and 0.59.
+
+###
+
+IBM's slightly negative correlation with the signed return comes from its heaviest trading days, which were mostly large drops after earnings. Questions like this one, about how two measures move together over time, return in the book's chapter on time series.
+
+## Summary
+
+This tutorial covered [Chapter 5: Getting Started with pandas](https://wesmckinney.com/book/pandas-basics.html) from [*Python for Data Analysis*](https://wesmckinney.com/book/) by Wes McKinney. You built **pandas** Series and DataFrames, selected, aligned, sorted, and ranked their contents, and then summarized six years of daily stock prices and trading volumes, using **Matplotlib** to plot the results.
+
+For more, read [10 minutes to pandas](https://pandas.pydata.org/docs/user_guide/10min.html) and the **pandas** user guide's page on [indexing and selecting data](https://pandas.pydata.org/docs/user_guide/indexing.html).
+
+### Exercise 1
+
+Render `work.qmd` one last time and check that both finished plots look clean. Commit and push.
+
+Open your `pandas-basics` repo on GitHub, click `work.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render work.qmd one last time and check that both finished plots look clean. Commit and push. Open your pandas-basics repo on GitHub, click work.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-username/pandas-basics/blob/main/work.qmd
+```
+
+###
+
+Your second chunk reads both CSV files each time it runs, so anyone who clones the repo and has the `data` directory gets the same numbers. The chapter's other examples, tables typed into the code, travel with the file itself.
+
+### Exercise 2
+
+Publish `work.qmd` to GitHub Pages by running this command in the bash Terminal:
+
+```bash
+quarto publish gh-pages work.qmd
+```
+
+Paste the published URL of your page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish work.qmd to GitHub Pages by running quarto publish gh-pages work.qmd in the bash Terminal. Paste the published URL of your page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-username.github.io/pandas-basics/work.html
+```
+
+###
+
+Your page shows two findings: how labels decide where values land in a **pandas** table, and how trading volume follows the size of a price move rather than its direction. Both rest on **pandas** aligning data by label before it computes.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "pandas-basics")
+```
