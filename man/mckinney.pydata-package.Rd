@@ -27,7 +27,7 @@ AI to build an analysis in their own Quarto document. Run a tutorial with
 \item \emph{Time Series} (\code{time-series}). Chapter 11.
 \item \emph{Introduction to Modeling Libraries in Python} (\code{modeling-libraries}). Chapter 12.
 \item \emph{Bitly Data from 1.USA.gov} (\code{bitly-data}). Chapter 13, Section 13.1.
-\item \emph{MovieLens 1M Dataset}. Chapter 13, Section 13.2. Not yet available.
+\item \emph{MovieLens 1M Dataset} (\code{movielens}). Chapter 13, Section 13.2.
 \item \emph{US Baby Names 1880–2010} (\code{baby-names}). Chapter 13, Section 13.3.
 \item \emph{USDA Food Database} (\code{usda-food}). Chapter 13, Section 13.4.
 \item \emph{2012 Federal Election Commission Database} (\code{fec-donations}). Chapter 13, Section 13.5.

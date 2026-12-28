@@ -29,11 +29,11 @@ The book's [Navigating This Book](https://wesmckinney.com/book/preliminaries.htm
 - **Already know Python:** *Preliminaries*, then *NumPy Basics* and *Getting Started with pandas*, then the rest in order.
 - **Only want the data analysis examples:** *Getting Started with pandas* first, then *Data Loading, Storage, and File Formats* and *Data Cleaning and Preparation*, and then any of *Bitly Data from 1.USA.gov*, *US Baby Names 1880–2010*, *USDA Food Database*, and *2012 Federal Election Commission Database*. They are independent of one another.
 
-No tutorial requires setup from an earlier one. Each ships its own copy of its data files, so any path works. A few tutorials do refer back to an earlier one, and it helps to have done that one first:
+No tutorial requires setup from an earlier one. Each ships its own copy of its data files, so any path works, with one exception: *MovieLens 1M Dataset* ships no data, because GroupLens does not allow redistribution, so students download it from GroupLens and rendering it needs network access. A few tutorials do refer back to an earlier one, and it helps to have done that one first:
 
 - *Data Cleaning and Preparation* refers to *Data Loading, Storage, and File Formats*, whose saved FDIC failed-bank page it uses again.
 - *Data Wrangling: Join, Combine, and Reshape* refers to *Data Cleaning and Preparation*, for the nullable `Int64` type.
-- *More on the IPython System* refers to *Preliminaries*, which first explored the quarterly economic data it times.
+- *More on the IPython System* refers to *Preliminaries*, which first explored the quarterly economic data it times, and takes its copy of `macrodata.csv` from it.
 
 Beyond those, each tutorial assumes the book's earlier chapters, in order: pandas (*Getting Started with pandas*) before every tutorial from *Data Loading, Storage, and File Formats* on, and NumPy (*NumPy Basics*) before *Advanced NumPy*.
 
@@ -56,7 +56,7 @@ learnr2::run_tutorial(name = "preliminaries", package = "mckinney.pydata")
 - *Time Series* ("time-series"). [Chapter 11](https://wesmckinney.com/book/time-series.html).
 - *Introduction to Modeling Libraries in Python* ("modeling-libraries"). [Chapter 12](https://wesmckinney.com/book/modeling.html).
 - *Bitly Data from 1.USA.gov* ("bitly-data"). [Chapter 13, Section 13.1](https://wesmckinney.com/book/data-analysis-examples.html).
-- *MovieLens 1M Dataset*. [Chapter 13, Section 13.2](https://wesmckinney.com/book/data-analysis-examples.html). Not yet available.
+- *MovieLens 1M Dataset* ("movielens"). [Chapter 13, Section 13.2](https://wesmckinney.com/book/data-analysis-examples.html).
 - *US Baby Names 1880–2010* ("baby-names"). [Chapter 13, Section 13.3](https://wesmckinney.com/book/data-analysis-examples.html).
 - *USDA Food Database* ("usda-food"). [Chapter 13, Section 13.4](https://wesmckinney.com/book/data-analysis-examples.html).
 - *2012 Federal Election Commission Database* ("fec-donations"). [Chapter 13, Section 13.5](https://wesmckinney.com/book/data-analysis-examples.html).

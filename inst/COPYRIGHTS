@@ -92,9 +92,12 @@ Python for Data Analysis, 3rd edition
       5 of its 16 columns, xz-compressed. The records are public data of the
       US Federal Election Commission for the 2012 presidential campaigns.
 
-    The MovieLens 1M dataset (GroupLens Research, University of Minnesota) is
-    not covered here and is not part of this package's tutorials. GroupLens
-    does not allow redistribution without its permission.
+    movielens
+      No data ship. The MovieLens 1M dataset (GroupLens Research, University
+      of Minnesota) may not be redistributed without GroupLens's permission,
+      so students download ml-1m.zip from
+      https://files.grouplens.org/datasets/movielens/ml-1m.zip, and the
+      tutorial's render downloads it into a temporary directory.
 
   Code in the tutorials' answer chunks
     Some answer code follows the book's MIT-licensed code examples.

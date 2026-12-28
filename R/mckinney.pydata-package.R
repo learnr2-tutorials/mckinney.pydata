@@ -20,7 +20,7 @@
 #'   \item *Time Series* (`time-series`). Chapter 11.
 #'   \item *Introduction to Modeling Libraries in Python* (`modeling-libraries`). Chapter 12.
 #'   \item *Bitly Data from 1.USA.gov* (`bitly-data`). Chapter 13, Section 13.1.
-#'   \item *MovieLens 1M Dataset*. Chapter 13, Section 13.2. Not yet available.
+#'   \item *MovieLens 1M Dataset* (`movielens`). Chapter 13, Section 13.2.
 #'   \item *US Baby Names 1880–2010* (`baby-names`). Chapter 13, Section 13.3.
 #'   \item *USDA Food Database* (`usda-food`). Chapter 13, Section 13.4.
 #'   \item *2012 Federal Election Commission Database* (`fec-donations`). Chapter 13, Section 13.5.
