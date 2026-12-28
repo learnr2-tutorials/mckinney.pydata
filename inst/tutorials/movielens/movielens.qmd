@@ -26,14 +26,28 @@ ml_tmp <- tempfile("movielens-")
 dir.create(ml_tmp)
 ml_zip <- file.path(ml_tmp, "ml-1m.zip")
 options(timeout = max(300, getOption("timeout")))
-ml_ok <- tryCatch(
-  download.file(ml_url, ml_zip, mode = "wb", quiet = TRUE) == 0,
-  error = function(e) FALSE,
-  warning = function(w) FALSE
-)
+ml_sha <- "a6898adb50b9ca05aa231689da44c217cb524e7ebd39d264c56e2832f2c54e20"
+ml_get <- function(...) {
+  tryCatch(
+    download.file(ml_url, ml_zip, mode = "wb", quiet = TRUE, ...) == 0,
+    error = function(e) FALSE,
+    warning = function(w) FALSE
+  )
+}
+ml_ok <- ml_get()
+if (!ml_ok) {
+  # The GroupLens certificate chains to a root that some systems, including
+  # the GitHub runners, do not yet trust. Fetch without that check; the
+  # checksum below is what guarantees the file is the right one.
+  ml_ok <- ml_get(method = "curl", extra = "-k -L")
+}
 if (!ml_ok || !file.exists(ml_zip)) {
   stop("Could not download MovieLens 1M from ", ml_url,
        ". Rendering this tutorial needs network access to GroupLens.",
+       call. = FALSE)
+}
+if (!identical(unname(tools::sha256sum(ml_zip)), ml_sha)) {
+  stop("The file downloaded from ", ml_url, " is not the expected ml-1m.zip.",
        call. = FALSE)
 }
 utils::unzip(ml_zip, exdir = ml_tmp)
