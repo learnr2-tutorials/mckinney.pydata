@@ -1024,7 +1024,7 @@ The plot shows the memory used by a list and by a range of the same integers, fo
 
 ###
 
-The same idea, producing values one at a time instead of storing them all, returns in the next chapter as generators. Large datasets make memory a real limit, so it pays to know which objects hold all their data and which only describe it.
+Large datasets make memory a real limit, so it pays to know which objects hold all their data and which only describe how to produce it. A range is the second kind, which is why a loop over one can count as far as you like.
 
 ## Summary
 
