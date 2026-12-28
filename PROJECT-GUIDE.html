@@ -201,7 +201,7 @@
 <div class="section level3">
 <h3 id="movielens">MovieLens<a class="anchor" aria-label="anchor" href="#movielens"></a></h3>
 <p>The chapter 7 example data, MovieLens <code>movies.dat</code>, may not be redistributed (GroupLens requires permission), so <code>data-cleaning</code> uses the FDIC failed-bank list, <code>fdic_failed_bank_list.html</code>, in its place for the same techniques.</p>
-<p><code>movielens</code> (14) ships no data folder. It is the exception to “all data come from the book’s repository” and to the rule against depending on a third-party address at render time: students download <code>ml-1m.zip</code> from <code>https://files.grouplens.org/datasets/movielens/ml-1m.zip</code>, and our render downloads it into a temporary directory. <strong>Rendering it needs network access to <code>files.grouplens.org</code>.</strong></p>
+<p><code>movielens</code> (14) ships no data folder. It is the exception to “all data come from the book’s repository” and to the rule against depending on a third-party address at render time: students download <code>ml-1m.zip</code> from <code>https://files.grouplens.org/datasets/movielens/ml-1m.zip</code>, and our render downloads it into a temporary directory. <strong>Rendering it needs network access to <code>files.grouplens.org</code>.</strong> The GroupLens certificate chains to a root that the GitHub runners do not trust, so the setup chunk falls back to a download without the certificate check and then stops unless the file’s SHA-256 matches the value written in the chunk. Rendering needs R 4.5 or later for <code><a href="https://rdrr.io/r/tools/sha256sum.html" class="external-link">tools::sha256sum()</a></code>.</p>
 </div>
 </div>
 <div class="section level2">

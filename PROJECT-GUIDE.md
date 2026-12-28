@@ -271,7 +271,12 @@ come from the book’s repository” and to the rule against depending on a
 third-party address at render time: students download `ml-1m.zip` from
 `https://files.grouplens.org/datasets/movielens/ml-1m.zip`, and our
 render downloads it into a temporary directory. **Rendering it needs
-network access to `files.grouplens.org`.**
+network access to `files.grouplens.org`.** The GroupLens certificate
+chains to a root that the GitHub runners do not trust, so the setup
+chunk falls back to a download without the certificate check and then
+stops unless the file’s SHA-256 matches the value written in the chunk.
+Rendering needs R 4.5 or later for
+[`tools::sha256sum()`](https://rdrr.io/r/tools/sha256sum.html).
 
 ## Departures from the guide and style rules
 
